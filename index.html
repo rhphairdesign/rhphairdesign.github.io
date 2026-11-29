@@ -745,6 +745,7 @@
           </div>
           <div id="weekly-reminder-output" class="space-y-3 mb-6 hidden"></div>
 
+          <div id="new-box" class="mb-3"></div>
           <div id="admin-calendar" class="mb-5"></div>
 
           <div class="bg-slate-50 p-3.5 rounded-2xl border mb-4 space-y-3 text-xs">
@@ -882,7 +883,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 11/29-d）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 11/29-e）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1481,8 +1482,9 @@
     const cloud = window.cloud = {
       cache: {}, save: null,
       setBlockMemos(m) { state.blockMemos = m; renderAdminCalendar(); },
+      setNewlog(m) { state.newlog = m; renderAdminCalendar(); },
       setSlots(m, b) { state.slots = m; state.blocks = b || {}; renderAdminCalendar(); },
-      setReservations(a) { state.reservations = a; renderReservations(); updateDashboard(); },
+      setReservations(a) { state.reservations = a; renderReservations(); updateDashboard(); renderAdminCalendar(); },
       get(key) { return key in this.cache ? this.cache[key] : null; },
       set(key, val) {
         this.cache[key] = val;
@@ -1535,6 +1537,7 @@
       dayHours: {},
       blocks: {},
       blockMemos: {},
+      newlog: {},
       booking: { ...DEFAULT_BOOKING },
       activeCategory: "すべて",
       selectedMenuIds: [],
@@ -2220,9 +2223,47 @@
     function changeCalMonth(n) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + n, 1); renderAdminCalendar(); }
     function selectCalDay(s) { calSelected = s; renderAdminCalendar(); }
 
+    // ---- 新着（ホットペッパー予約・キャンセル、Web予約）----
+    const NEW_START = 1795875262000;
+    const NEW_LABEL = { hp_book: 'ホットペッパー予約', hp_cancel: 'ホットペッパーキャンセル', hp_cancel_manual: 'ホットペッパーキャンセル（手で消し込み解除）', web_book: 'Web予約' };
+    function newItems() {
+      const out = [], todayS = ymd(new Date());
+      Object.keys(state.newlog || {}).forEach(id => {
+        const x = state.newlog[id];
+        if (!x || x.seen === true || String(x.kind || '').indexOf('hp_') !== 0 || !x.date) return;
+        out.push({ id, kind: x.kind, date: x.date, time: x.time || '', name: x.name || '', menu: x.menu || '', ts: Number(x.createdAt || 0) });
+      });
+      state.reservations.forEach(r => {
+        if (r.source === '電話' || !(Number(r.createdAt || 0) >= NEW_START)) return;
+        const id = 'web_' + r.rid, a = (state.newlog || {})[id];
+        if (a && a.seen === true) return;
+        out.push({ id, kind: 'web_book', date: r.date, time: r.time || '', name: r.name || '', menu: r.menu || '', ts: Number(r.createdAt || 0) });
+      });
+      return out.filter(i => i.date >= todayS).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    }
+    function newRowHtml(i, withDate) {
+      const c = i.kind === 'web_book' ? 'bg-sky-100 text-sky-800' : (i.kind === 'hp_book' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700');
+      return `<div class="flex gap-2 items-center text-xs p-2 rounded-xl border bg-amber-50 border-amber-300"><div class="min-w-0 flex-1 break-words cursor-pointer" onclick="jumpNew('${i.date}')"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500 text-white">NEW</span> <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${c}">${esc(NEW_LABEL[i.kind] || i.kind)}</span><div class="font-bold mt-0.5">${withDate ? esc(i.date.slice(5).replace('-', '/')) + ' ' : ''}${esc(i.time)}〜 ${esc(i.name)}${i.name ? ' 様' : ''}</div>${i.menu ? '<div class="text-gray-500">' + esc(i.menu) + '</div>' : ''}</div><button type="button" onclick="ackNewItems(['${i.id}'])" class="shrink-0 px-3 py-2 bg-slate-800 text-white font-bold rounded-lg cursor-pointer">確認</button></div>`;
+    }
+    function renderNewBox() {
+      const el = document.getElementById('new-box');
+      if (!el) return;
+      const items = newItems();
+      if (!items.length) { el.innerHTML = ''; return; }
+      el.innerHTML = `<div class="bg-white border-2 border-amber-400 rounded-2xl p-3 shadow-sm"><div class="flex items-center justify-between mb-2"><div class="font-bold text-sm">🔔 新着 <span class="px-2 py-0.5 rounded-full bg-red-500 text-white text-xs">${items.length}</span></div><button type="button" onclick="ackNewItems(null)" class="px-3 py-1.5 bg-gray-200 text-gray-700 text-xs font-bold rounded-lg cursor-pointer">すべて確認</button></div><div class="space-y-1.5" style="max-height:260px;overflow-y:auto">${items.map(i => newRowHtml(i, true)).join('')}</div></div>`;
+    }
+    function jumpNew(d) { const p = d.split('-'); calMonth = new Date(+p[0], +p[1] - 1, 1); calSelected = d; renderAdminCalendar(); }
+    async function ackNewItems(ids) {
+      const items = newItems(), pick = ids ? items.filter(i => ids.indexOf(i.id) >= 0) : items;
+      if (!pick.length) return;
+      try { await cloud.ackNew(pick.map(i => ({ id: i.id, kind: i.kind }))); }
+      catch (err) { console.error(err); notify('確認の記録ができませんでした。\n（' + errText(err) + '）'); }
+    }
     function renderAdminCalendar() {
       const el = document.getElementById('admin-calendar');
       if (!el) return;
+      renderNewBox();
+      const newCnt = {}; newItems().forEach(i => { newCnt[i.date] = (newCnt[i.date] || 0) + 1; });
       const y = calMonth.getFullYear(), m = calMonth.getMonth();
       const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
       const todayS = ymd(new Date());
@@ -2242,7 +2283,7 @@
         const closed = isClosedDay(s);
         const n = cnt[s] || 0;
         const cls = s === calSelected ? 'bg-amber-400 border-amber-500 text-slate-900' : (closed ? 'bg-gray-100 text-gray-400' : 'bg-white');
-        h += `<button type="button" onclick="selectCalDay('${s}')" class="h-12 border rounded-xl text-xs font-bold flex flex-col items-center justify-center cursor-pointer ${cls} ${s === todayS ? 'ring-2 ring-slate-900' : ''}"><span>${d}</span>${n ? `<span class="mt-0.5 px-1.5 rounded-full bg-emerald-600 text-white text-[10px] leading-4">${n}件</span>` : (closed ? '<span class="text-[9px]">休</span>' : '')}</button>`;
+        h += `<button type="button" onclick="selectCalDay('${s}')" class="relative h-12 border rounded-xl text-xs font-bold flex flex-col items-center justify-center cursor-pointer ${cls} ${s === todayS ? 'ring-2 ring-slate-900' : ''}">${newCnt[s] ? `<span class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] leading-4">${newCnt[s]}</span>` : ''}<span>${d}</span>${n ? `<span class="mt-0.5 px-1.5 rounded-full bg-emerald-600 text-white text-[10px] leading-4">${n}件</span>` : (closed ? '<span class="text-[9px]">休</span>' : '')}</button>`;
       }
       h += '</div></div>';
       const dayRes = state.reservations.filter(r => r.date === calSelected);
@@ -2255,7 +2296,7 @@
         ? btn('bg-emerald-600 text-white', `openDay('${calSelected}')`, '営業日にする')
         : btn('bg-red-100 text-red-600', `closeDay('${calSelected}')`, '休みにする') + btn('bg-slate-800 text-white', `setDayHours('${calSelected}')`, '営業時間を変更') + (state.dayHours[calSelected] ? btn('bg-gray-200 text-gray-700', `resetDay('${calSelected}')`, '通常に戻す') : '');
       const hoursNote = state.dayHours[calSelected] ? `<p class="text-[11px] text-slate-700 mb-1">この日の営業時間：${esc(state.dayHours[calSelected].from)}〜${esc(state.dayHours[calSelected].to)}（最後の開始時刻）</p>` : '';
-      h += `<div class="mt-3 bg-white border rounded-2xl p-3 shadow-sm"><div class="font-bold text-sm mb-1">${calSelected} のご予約${closedNow ? '（休業日）' : ''}</div><div class="flex flex-wrap gap-1.5 mb-2">${dctl}</div>${hoursNote}<p class="text-[10px] text-gray-500 mb-2">ホットペッパー等で埋まった時間は「消し込み」を押すと、こちらの予約画面でも埋まります。</p><div class="space-y-1.5">` + times.map(t => {
+      h += `<div class="mt-3 bg-white border rounded-2xl p-3 shadow-sm"><div class="font-bold text-sm mb-1">${calSelected} のご予約${closedNow ? '（休業日）' : ''}</div><div class="flex flex-wrap gap-1.5 mb-2">${dctl}</div>${hoursNote}${newItems().filter(i => i.date === calSelected).map(i => newRowHtml(i, false)).join('')}<p class="text-[10px] text-gray-500 mb-2">ホットペッパー等で埋まった時間は「消し込み」を押すと、こちらの予約画面でも埋まります。</p><div class="space-y-1.5">` + times.map(t => {
         const rs = dayRes.filter(r => r.time === t);
         if (rs.length) return rs.map(r => row(t, `<div class="min-w-0 flex-1 break-words cursor-pointer" onclick="openCheckout(${r.id})"><div class="font-bold">${esc(r.name)} 様 ${visitFor(r.id) ? '<span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-emerald-600 text-white">会計済</span> ' : ''}<span class="font-normal text-gray-500">(${esc(r.phone || '電話番号なし')})</span>${r.source ? ` <span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-200">${esc(r.source)}</span>` : ''}</div><div class="text-gray-600">${esc(r.menu)}${r.dur ? `（${r.dur}分）` : ''}</div>${r.note ? `<div class="text-amber-700">📝 ${esc(r.note)}</div>` : ''}</div>` + '<div class="flex flex-col gap-1.5 shrink-0">' + btn('bg-amber-500 text-slate-900', `openCheckout(${r.id})`, '会計') + btn('bg-red-100 text-red-600', `deleteReservation(${r.id})`, '削除') + '</div>', 'bg-amber-50 border-amber-200')).join('');
         const k = slotKey(calSelected, t), v = state.slots[k];
@@ -2856,16 +2897,26 @@
         const m = {}; snap.forEach(d => { m[d.id] = d.data().memo || ''; });
         cloud.setBlockMemos(m);
       }, err => console.error(err)));
+      unsubs.push(onSnapshot(col('newlog'), snap => {
+        const m = {}; snap.forEach(d => { m[d.id] = d.data(); });
+        cloud.setNewlog(m);
+      }, err => console.error(err)));
       unsubs.push(onSnapshot(col('admin'), snap => {
         snap.forEach(d => { cloud.cache[d.id] = d.data().value; });
         window.refreshApp();
       }, err => console.error(err)));
+    };
+    cloud.ackNew = async (ids) => {
+      const b = writeBatch(db);
+      ids.forEach(x => b.set(doc(col('newlog'), x.id), { kind: x.kind, seen: true, ackAt: Date.now() }, { merge: true }));
+      await b.commit();
     };
     cloud.logout = async () => {
       unsubs.forEach(u => u()); unsubs = [];
       await signOut(auth);
       cloud.setReservations([]);
       cloud.setBlockMemos({});
+      cloud.setNewlog({});
       delete cloud.cache['rhp_kartes_nocoup'];
       delete cloud.cache['rhp_products_nocoup']; delete cloud.cache['rhp_visits_nocoup']; delete cloud.cache['rhp_prodgenres_nocoup'];
       window.refreshApp();
