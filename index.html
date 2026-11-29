@@ -882,7 +882,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 11/29-b）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 11/29-c）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2316,9 +2316,22 @@
       try { await cloud.unblock(slotKey(date, t)); } catch (err) { console.error(err); notify('解除できませんでした。\n（' + errText(err) + '）'); }
     }
 
+    // 電話予約の名前候補（過去の予約・カルテ・会計のお名前。電話番号があれば一緒に入る）
+    const normName = v => String(v || '').normalize('NFKC').replace(/[\s\u3000]+/g, '').toLowerCase();
+    function nameCandidates() {
+      const map = new Map();
+      [...(state.reservations || []), ...(state.kartes || []), ...(state.visits || [])].forEach(x => {
+        const name = String((x && x.name) || '').trim(); if (!name) return;
+        const phone = String((x && x.phone) || '').trim(), key = normName(name);
+        const cur = map.get(key);
+        if (!cur) map.set(key, { name, phone }); else if (!cur.phone && phone) cur.phone = phone;
+      });
+      return [...map.values()];
+    }
     function addPhoneBooking(date, t) {
       const w = openSheet(`<div class="font-bold text-sm">${esc(date)} ${esc(t)}〜　電話予約を入れる</div>
-        <input type="text" class="pb-name ${inputCls}" placeholder="お名前（必須）">
+        <input type="text" class="pb-name ${inputCls}" placeholder="お名前（必須）" autocomplete="off">
+        <div class="pb-sug flex flex-wrap gap-1.5"></div>
         <input type="tel" class="pb-phone ${inputCls}" placeholder="電話番号（任意）">
         <div class="text-xs font-bold text-gray-700">メニュー（複数選べます）</div>
         <div class="pb-menus space-y-1.5 border rounded-xl p-2" style="max-height:180px;overflow-y:auto">${allMenus.map(m => `<label class="flex items-start gap-2 text-xs"><input type="checkbox" class="mt-0.5" value="${esc(m.name)}" data-time="${Number(m.time) || 0}"><span class="break-words">${esc(m.name)}（${Number(m.time) || 0}分）</span></label>`).join('')}</div>
@@ -2326,6 +2339,19 @@
         <input type="text" class="pb-note ${inputCls}" maxlength="300" placeholder="メモ（任意）">
         ${sheetButtons('予約を入れる')}`);
       const durEl = w.querySelector('.pb-dur');
+      const nmEl = w.querySelector('.pb-name'), phEl = w.querySelector('.pb-phone'), sugEl = w.querySelector('.pb-sug');
+      nmEl.addEventListener('input', () => {
+        const q = normName(nmEl.value);
+        sugEl.innerHTML = '';
+        if (!q) return;
+        nameCandidates().filter(c => normName(c.name).includes(q)).slice(0, 6).forEach(c => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 text-amber-900 cursor-pointer';
+          b.textContent = c.name + (c.phone ? '（' + c.phone + '）' : '');
+          b.onclick = () => { nmEl.value = c.name; if (c.phone) phEl.value = c.phone; sugEl.innerHTML = ''; };
+          sugEl.appendChild(b);
+        });
+      });
       w.querySelectorAll('.pb-menus input').forEach(cb => cb.addEventListener('change', () => {
         const sum = [...w.querySelectorAll('.pb-menus input:checked')].reduce((s, c) => s + Number(c.dataset.time), 0);
         if (sum) durEl.value = Math.ceil(sum / 30) * 30;
