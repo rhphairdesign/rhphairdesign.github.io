@@ -882,7 +882,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 11/29-c）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 11/29-d）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2149,7 +2149,7 @@
     function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
     let calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     let calSelected = ymd(new Date());
-    function askDialog({ title, message = '', input = false, initial = '', placeholder = '', ok = 'OK', single = false }) {
+    function askDialog({ title, message = '', input = false, initial = '', placeholder = '', ok = 'OK', single = false, cancel = 'やめる' }) {
       return new Promise(resolve => {
         const wrap = document.createElement('div');
         wrap.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(0,0,0,.5)';
@@ -2158,7 +2158,7 @@
           ${message ? `<p class="text-xs text-gray-600 whitespace-pre-line break-words">${esc(message)}</p>` : ''}
           ${input ? `<input type="text" class="dlg-input w-full p-3 border rounded-xl text-sm bg-gray-50" placeholder="${esc(placeholder)}" value="${esc(initial)}">` : ''}
           <div class="flex gap-2">
-            ${single ? '' : '<button type="button" class="dlg-cancel flex-1 py-2.5 bg-gray-200 text-gray-700 font-bold rounded-xl text-xs">やめる</button>'}
+            ${single ? '' : '<button type="button" class="dlg-cancel flex-1 py-2.5 bg-gray-200 text-gray-700 font-bold rounded-xl text-xs">' + esc(cancel) + '</button>'}
             <button type="button" class="dlg-ok flex-1 py-2.5 bg-slate-900 text-white font-bold rounded-xl text-xs">${esc(ok)}</button>
           </div></div>`;
         document.body.appendChild(wrap);
@@ -2451,8 +2451,11 @@
       if (!(await askDialog({ title: 'このご予約を削除しますか？', ok: '削除する' }))) return;
       const r = state.reservations.find(item => item.id === id);
       if (!r) return;
+      let mailIt = false;
+      if (r.email && r.source !== '電話') mailIt = !!(await askDialog({ title: 'お客様にキャンセルのメールも送りますか？', message: r.name + ' 様（' + r.email + '）に、お店の都合でご予約を取り消した旨のメールを送ります。', ok: '送る', cancel: '送らない' }));
       try { await cloud.cancel(r.rid); } catch (err) { console.error(err); notify('削除できませんでした。\n（' + errText(err) + '）'); return; }
-      showToast('削除完了', '予約データを削除しました。');
+      if (mailIt) sendMail('shopCancelled', r.rid);
+      showToast('削除完了', mailIt ? '予約データを削除し、キャンセルのメールを送りました。' : '予約データを削除しました。');
     }
 
     function updateDashboard() {
