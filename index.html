@@ -32,7 +32,7 @@
           <i class="fa-solid fa-calendar-check text-amber-400"></i> Web予約
         </button>
         <button type="button" onclick="showTab('cancel')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs flex items-center gap-1 border border-slate-700 cursor-pointer">
-          <i class="fa-solid fa-ban text-red-400"></i> 予約確認・取消
+          <i class="fa-solid fa-calendar-check text-red-400"></i> ご予約の確認・変更
         </button>
         <button type="button" onclick="openAdminAuth()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl text-xs flex items-center gap-1 shadow cursor-pointer">
           <i class="fa-solid fa-lock"></i> 管理画面
@@ -46,6 +46,10 @@
 
     <!-- TAB 1: 予約画面（初期表示：hiddenなし） -->
     <div id="tab-booking" class="tab-content">
+      <!-- 外観写真（shop.jpg が無いときは自動で非表示） -->
+      <div class="mb-4 rounded-3xl overflow-hidden shadow-sm border border-gray-200 bg-slate-900">
+        <img src="shop.jpg" alt="RHP hair design 外観" width="1200" height="503" loading="eager" onerror="this.parentNode.style.display='none'" class="block w-full h-auto" style="max-height:200px;object-fit:cover;">
+      </div>
       <!-- ヒーローカード -->
       <div class="bg-slate-900 text-white rounded-3xl p-6 shadow-md mb-6 relative overflow-hidden">
         <div class="relative z-10">
@@ -644,7 +648,7 @@
           <div class="w-12 h-12 bg-red-100 text-red-500 rounded-full flex items-center justify-center mx-auto mb-2 text-xl">
             <i class="fa-solid fa-calendar-xmark"></i>
           </div>
-          <h2 class="text-lg font-bold text-gray-800">ご予約の確認・キャンセル</h2>
+          <h2 class="text-lg font-bold text-gray-800">ご予約の確認・変更</h2>
           <p class="text-xs text-gray-500 mt-1">ご予約完了時にお知らせした「予約コード」（12文字）を入力してください。</p>
         </div>
 
@@ -883,7 +887,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 11/30-a）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 11/30-c）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2628,10 +2632,23 @@
             <div class="font-bold text-sm text-gray-800">${esc(r.date)} ${esc(r.time)}〜</div>
             <div class="text-gray-600">${esc(r.menu)}</div>
           </div>
-          ${ok ? `<button type="button" onclick="cancelBookingUser('${code}', true)" class="w-full py-2.5 bg-slate-900 text-white font-bold rounded-xl text-xs shadow cursor-pointer">内容が違う → 取り消して予約し直す</button>
-          <button type="button" onclick="cancelBookingUser('${code}')" class="w-full py-2.5 bg-red-500 text-white font-bold rounded-xl text-xs shadow cursor-pointer">キャンセルする</button>
+          ${ok ? `<button type="button" onclick="cancelBookingUser('${code}', true)" class="w-full py-2.5 bg-slate-900 text-white font-bold rounded-xl text-xs shadow cursor-pointer">日時・内容を変える（いまのご予約は取り消されます）</button>
+          <button type="button" onclick="cancelBookingUser('${code}')" class="w-full py-2.5 bg-red-500 text-white font-bold rounded-xl text-xs shadow cursor-pointer">このご予約をキャンセルする</button>
           <p class="text-[11px] text-gray-500">日時やメニューを変えたいときは、このご予約を取り消して、あらためてご予約ください。</p>` : `<p class="text-xs text-red-600 font-bold">変更・キャンセルは予約日の${state.booking.cancelDays}日前までです。お手数ですが、お電話でご連絡ください。</p>`}
+          <div class="pt-3 border-t border-amber-200">
+            <button type="button" onclick='addAnotherBooking(${JSON.stringify({ n: r.name || "", p: r.phone || "", e: r.email || "" }).replace(/</g, "\\u003c").replace(/'/g, "\\u0027")})' class="w-full py-2.5 bg-amber-500 text-slate-900 font-bold rounded-xl text-xs shadow cursor-pointer">もう1件ご予約する</button>
+            <p class="text-[11px] text-gray-500 mt-1">お名前などは入力済みです。このご予約はそのまま残ります。</p>
+          </div>
         </div>`;
+    }
+
+    function addAnotherBooking(d) {
+      document.getElementById('book-name').value = d.n || '';
+      document.getElementById('book-phone').value = d.p || '';
+      document.getElementById('book-email').value = d.e || '';
+      try { history.replaceState(null, '', location.pathname); } catch (e) { /* 何もしない */ }
+      showTab('booking'); window.scrollTo(0, 0);
+      showToast('ご予約画面です', 'ご希望の日時とメニューをお選びください。お名前などは入力済みです。');
     }
 
     async function cancelBookingUser(code, rebook) {
