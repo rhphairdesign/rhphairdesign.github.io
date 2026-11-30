@@ -883,7 +883,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 11/29-e）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 11/30-a）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2628,13 +2628,16 @@
             <div class="font-bold text-sm text-gray-800">${esc(r.date)} ${esc(r.time)}〜</div>
             <div class="text-gray-600">${esc(r.menu)}</div>
           </div>
-          ${ok ? `<button type="button" onclick="cancelBookingUser('${code}')" class="w-full py-2.5 bg-red-500 text-white font-bold rounded-xl text-xs shadow cursor-pointer">キャンセルする</button>
-          <p class="text-[11px] text-gray-500">日時を変えたいときは、このご予約をキャンセルして、あらためてご予約ください。</p>` : ''`<p class="text-xs text-red-600 font-bold">変更・キャンセルは予約日の${state.booking.cancelDays}日前までです。お手数ですが、お電話でご連絡ください。</p>`}
+          ${ok ? `<button type="button" onclick="cancelBookingUser('${code}', true)" class="w-full py-2.5 bg-slate-900 text-white font-bold rounded-xl text-xs shadow cursor-pointer">内容が違う → 取り消して予約し直す</button>
+          <button type="button" onclick="cancelBookingUser('${code}')" class="w-full py-2.5 bg-red-500 text-white font-bold rounded-xl text-xs shadow cursor-pointer">キャンセルする</button>
+          <p class="text-[11px] text-gray-500">日時やメニューを変えたいときは、このご予約を取り消して、あらためてご予約ください。</p>` : `<p class="text-xs text-red-600 font-bold">変更・キャンセルは予約日の${state.booking.cancelDays}日前までです。お手数ですが、お電話でご連絡ください。</p>`}
         </div>`;
     }
 
-    async function cancelBookingUser(code) {
-      if (!(await askDialog({ title: 'ご予約をキャンセルしますか？', ok: 'キャンセルする' }))) return;
+    async function cancelBookingUser(code, rebook) {
+      if (!(await askDialog(rebook
+        ? { title: 'このご予約を取り消して、予約し直しますか？', message: '取り消し後、予約画面に移ります。', ok: '取り消して予約し直す' }
+        : { title: 'ご予約をキャンセルしますか？', ok: 'キャンセルする' }))) return;
       try {
         const ok = await cloud.cancel(code);
         if (!ok) { showToast('見つかりません', 'すでにキャンセル済みか、コードが違います。'); return; }
@@ -2642,7 +2645,23 @@
       sendMail('cancelled', code);
       document.getElementById('cancel-booking-list').innerHTML = '';
       document.getElementById('cancel-result-container').classList.add('hidden');
-      showToast('キャンセル完了', 'ご予約をキャンセルいたしました。');
+      try { history.replaceState(null, '', location.pathname); } catch (e) { /* 何もしない */ }
+      if (rebook) {
+        showTab('booking'); window.scrollTo(0, 0);
+        showToast('取り消しました', 'あらためて、ご希望の日時とメニューでご予約ください。');
+      } else {
+        showToast('キャンセル完了', 'ご予約をキャンセルいたしました。');
+      }
+    }
+
+    // メールのリンク（?c=予約コード）から開いたとき、その予約を自動で表示する
+    function openFromLink() {
+      let c = '';
+      try { c = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); } catch (e) { return; }
+      if (c.length !== 12) return;
+      showTab('cancel');
+      document.getElementById('cancel-search-code').value = c;
+      searchCustomerBooking({ preventDefault() {} });
     }
 
     function downloadCSV() {
@@ -2818,7 +2837,7 @@
       state.dayHours = g('rhp_day_hours_nocoup', {});
       loadAcct(); renderAcct();
     }
-    window.startApp = function () { syncStateFromCloud(); initSystem(); window.__started = true; };
+    window.startApp = function () { syncStateFromCloud(); initSystem(); window.__started = true; if (!window.__linkDone) { window.__linkDone = true; try { openFromLink(); } catch (e) { console.error(e); } } };
     window.refreshApp = function () { syncStateFromCloud(); initSystem(); };
     setTimeout(function () { if (!window.__started) { window.startApp(); } }, 4000);
   </script>
