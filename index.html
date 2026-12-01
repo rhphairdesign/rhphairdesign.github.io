@@ -887,7 +887,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/01-a）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/01-b）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -903,8 +903,13 @@
             <div class="p-3 border rounded-xl bg-amber-50 space-y-2">
               <label class="flex items-center gap-2 font-bold text-gray-700"><input type="checkbox" id="set-weekly" class="w-4 h-4"> 曜日ごとの営業時間ルールを使う</label>
               <p class="text-gray-600">月〜木 9:30-20:00（最終：カット等19:00／3時間メニュー18:30／ストレート15:30）、金 9:30-21:00（最終は各1時間遅く）、土日 9:00-19:00（最終は各1時間早く）。オンのあいだは、下の「閉店時刻」より、こちらが優先されます。メニューに「最終予約時刻」を入れたものは、平日の時刻として扱い、金は+1時間、土日は-1時間します。</p>
-              <button type="button" onclick="applyShiftHolidays()" class="w-full py-2 bg-slate-800 text-white font-bold rounded-xl cursor-pointer">休みシフトを反映（2026年12月〜2027年2月）</button>
-              <p class="text-gray-500">月曜はすべて休み、火曜は営業する日だけ開けます。年末年始（12/31・1/1〜1/4）も休みにします。この期間の休み・営業日を上書きします。</p>
+              <div class="font-bold text-gray-700">定休日を期間でまとめて反映</div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="block text-gray-600 mb-1">いつから</label><input type="date" id="shift-from" value="2027-03-01" class="w-full p-2.5 border rounded-xl bg-white"></div>
+                <div><label class="block text-gray-600 mb-1">いつまで</label><input type="date" id="shift-to" value="2027-05-31" class="w-full p-2.5 border rounded-xl bg-white"></div>
+              </div>
+              <button type="button" onclick="applyShiftHolidays()" class="w-full py-2 bg-slate-800 text-white font-bold rounded-xl cursor-pointer">この期間に定休日を反映</button>
+              <p class="text-gray-500">毎週月曜と、第2・第3火曜を休みにします。それ以外の火曜は営業日として開けます。期間内の月曜・火曜の、いまの休み・営業時間の設定は上書きされます（年末年始などほかの曜日の休みは変えません）。</p>
             </div>
             <div class="p-3 border rounded-xl bg-gray-50 space-y-2">
               <label class="flex items-center gap-2 font-bold text-gray-700"><input type="checkbox" id="set-laston" class="w-4 h-4"> 閉店時刻と「メニューごとの最終予約時刻」を使う</label>
@@ -2260,16 +2265,22 @@
     }
     function resetDay(s) { delete state.dayHours[s]; if (weeklyOn() && isClosedDay(s) && !state.customHolidays.includes(s)) state.dayHours[s] = { std: true }; saveDayRules(s + ' の営業時間を通常に戻しました。'); }
 
-    // 休みシフトの一括反映（2026/12〜2027/2）。月曜は休み、火曜は営業日だけ開ける
-    const SHIFT_CLOSED = ['2026-12-07','2026-12-08','2026-12-14','2026-12-15','2026-12-21','2026-12-28','2026-12-31',
-      '2027-01-01','2027-01-02','2027-01-03','2027-01-04','2027-01-11','2027-01-12','2027-01-18','2027-01-19','2027-01-25',
-      '2027-02-01','2027-02-08','2027-02-09','2027-02-15','2027-02-16','2027-02-22','2027-02-23'];
-    const SHIFT_OPEN_TUE = ['2026-12-01','2026-12-22','2026-12-29','2027-01-05','2027-01-26','2027-02-02'];
+    // 定休日の期間反映：毎週月曜と第2・第3火曜を休み、それ以外の火曜は営業日
     async function applyShiftHolidays() {
-      if (!(await askDialog({ title: '休みシフトを反映', message: '2026年12月〜2027年2月の休み（' + SHIFT_CLOSED.length + '日）と、火曜の営業日（' + SHIFT_OPEN_TUE.length + '日）を反映します。この日付の、いまの休み・営業時間の設定は上書きされます。よろしいですか？', ok: '反映する' }))) return;
-      SHIFT_CLOSED.forEach(d => { if (!state.customHolidays.includes(d)) state.customHolidays.push(d); delete state.dayHours[d]; });
-      SHIFT_OPEN_TUE.forEach(d => { state.customHolidays = state.customHolidays.filter(x => x !== d); state.dayHours[d] = { std: true }; });
-      saveDayRules('2026年12月〜2027年2月の休みを反映しました。');
+      const f = document.getElementById('shift-from').value, t = document.getElementById('shift-to').value;
+      if (!f || !t || f > t) { await askDialog({ title: '期間を確認してください', message: '「いつから」と「いつまで」を、正しい順番で入れてください。', ok: 'OK', single: true }); return; }
+      const closed = [], open = [];
+      const d = new Date(f + 'T00:00:00'), end = new Date(t + 'T00:00:00');
+      for (; d <= end; d.setDate(d.getDate() + 1)) {
+        const w = d.getDay(), s = ymd(d);
+        if (w === 1) closed.push(s);
+        else if (w === 2) { const n = Math.ceil(d.getDate() / 7); if (n === 2 || n === 3) closed.push(s); else open.push(s); }
+      }
+      if (!closed.length && !open.length) { await askDialog({ title: '対象の日がありません', message: 'この期間に月曜・火曜が含まれていません。', ok: 'OK', single: true }); return; }
+      if (!(await askDialog({ title: '定休日を反映', message: f + ' 〜 ' + t + ' の休み（' + closed.length + '日）と、火曜の営業日（' + open.length + '日）を反映します。この日付の、いまの休み・営業時間の設定は上書きされます。よろしいですか？', ok: '反映する' }))) return;
+      closed.forEach(x => { if (!state.customHolidays.includes(x)) state.customHolidays.push(x); delete state.dayHours[x]; });
+      open.forEach(x => { state.customHolidays = state.customHolidays.filter(y => y !== x); state.dayHours[x] = { std: true }; });
+      saveDayRules(f + ' 〜 ' + t + ' の定休日を反映しました。');
     }
     function changeCalMonth(n) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + n, 1); renderAdminCalendar(); }
     function selectCalDay(s) { calSelected = s; renderAdminCalendar(); }
