@@ -32,7 +32,7 @@
           <i class="fa-solid fa-calendar-check text-amber-400"></i> Web予約
         </button>
         <button type="button" onclick="showTab('cancel')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs flex items-center gap-1 border border-slate-700 cursor-pointer">
-          <i class="fa-solid fa-calendar-check text-red-400"></i> ご予約の確認・変更
+          <i class="fa-solid fa-calendar-check text-red-400"></i> 予約の確認・変更
         </button>
         <button type="button" onclick="openAdminAuth()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl text-xs flex items-center gap-1 shadow cursor-pointer">
           <i class="fa-solid fa-lock"></i> 管理画面
@@ -887,7 +887,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 11/30-c）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/01-a）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -900,6 +900,12 @@
               <div class="flex flex-col justify-end"><label class="block font-bold text-gray-700 mb-1" style="min-height:2.6em">取消は何日前まで</label><input type="number" id="set-cancel" min="0" max="30" class="w-full p-2.5 border rounded-xl bg-gray-50"></div>
             </div>
             <p class="text-gray-500">例：「何日先まで」を120にすると約4か月先まで受付します。0日後＝当日の予約も可、1日後＝明日から。</p>
+            <div class="p-3 border rounded-xl bg-amber-50 space-y-2">
+              <label class="flex items-center gap-2 font-bold text-gray-700"><input type="checkbox" id="set-weekly" class="w-4 h-4"> 曜日ごとの営業時間ルールを使う</label>
+              <p class="text-gray-600">月〜木 9:30-20:00（最終：カット等19:00／3時間メニュー18:30／ストレート15:30）、金 9:30-21:00（最終は各1時間遅く）、土日 9:00-19:00（最終は各1時間早く）。オンのあいだは、下の「閉店時刻」より、こちらが優先されます。メニューに「最終予約時刻」を入れたものは、平日の時刻として扱い、金は+1時間、土日は-1時間します。</p>
+              <button type="button" onclick="applyShiftHolidays()" class="w-full py-2 bg-slate-800 text-white font-bold rounded-xl cursor-pointer">休みシフトを反映（2026年12月〜2027年2月）</button>
+              <p class="text-gray-500">月曜はすべて休み、火曜は営業する日だけ開けます。年末年始（12/31・1/1〜1/4）も休みにします。この期間の休み・営業日を上書きします。</p>
+            </div>
             <div class="p-3 border rounded-xl bg-gray-50 space-y-2">
               <label class="flex items-center gap-2 font-bold text-gray-700"><input type="checkbox" id="set-laston" class="w-4 h-4"> 閉店時刻と「メニューごとの最終予約時刻」を使う</label>
               <div class="grid grid-cols-2 gap-2">
@@ -1531,7 +1537,7 @@
     const DEFAULT_MENU_GENRES = ["カット", "カラー", "パーマ", "縮毛矯正", "トリートメント", "スパ・その他"];
     let menuGenres = [...DEFAULT_MENU_GENRES];
     let categories = ["すべて", ...menuGenres];
-    const DEFAULT_BOOKING = { timeSlots: Array.from({ length: 20 }, (_, i) => { const m = 570 + i * 30; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }), minDays: 1, maxDays: 120, cancelDays: 1, closeTime: '20:00', lastOn: false, fitOn: false, fitGap: 90, fitBig: 5, noticeOn: true, noticeText: 'こちらの時間は通常の営業時間を過ぎてのご案内になります。ご了承のうえご予約ください。' };
+    const DEFAULT_BOOKING = { timeSlots: Array.from({ length: 20 }, (_, i) => { const m = 570 + i * 30; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }), minDays: 1, maxDays: 120, cancelDays: 1, closeTime: '20:00', weekly: true, lastOn: false, fitOn: false, fitGap: 90, fitBig: 5, noticeOn: true, noticeText: 'こちらの時間は通常の営業時間を過ぎてのご案内になります。ご了承のうえご予約ください。' };
     let timeSlots = [...DEFAULT_BOOKING.timeSlots];
 
     let allMenus = [];
@@ -1758,7 +1764,7 @@
       set('set-times', b.timeSlots.join(', ')); set('set-min', b.minDays); set('set-max', b.maxDays); set('set-cancel', b.cancelDays);
       set('set-close', b.closeTime || '20:00'); set('set-noticetext', b.noticeText || '');
       const ck = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
-      ck('set-laston', b.lastOn); ck('set-noticeon', b.noticeOn); ck('set-fiton', b.fitOn);
+      ck('set-weekly', b.weekly !== false); ck('set-laston', b.lastOn); ck('set-noticeon', b.noticeOn); ck('set-fiton', b.fitOn);
       set('set-fitgap', b.fitGap || 90); set('set-fitbig', b.fitBig || 5);
     }
     function saveBookingSettings(e) {
@@ -1772,7 +1778,7 @@
       const cm = document.getElementById('set-close').value.trim().normalize('NFKC').match(/^(\d{1,2}):(\d{2})$/);
       if (!cm || +cm[1] > 24 || +cm[2] > 59) { notify('閉店時刻は「20:00」のように、半角で入力してください。'); return; }
       state.booking = { timeSlots: times, minDays: n('set-min', 0, 60), maxDays: n('set-max', 1, 400), cancelDays: n('set-cancel', 0, 30),
-        closeTime: String(+cm[1]).padStart(2, '0') + ':' + cm[2], lastOn: document.getElementById('set-laston').checked,
+        closeTime: String(+cm[1]).padStart(2, '0') + ':' + cm[2], weekly: document.getElementById('set-weekly').checked, lastOn: document.getElementById('set-laston').checked,
         fitOn: document.getElementById('set-fiton').checked, fitGap: Math.min(300, Math.max(30, parseInt(document.getElementById('set-fitgap').value, 10) || 90)), fitBig: Math.min(12, Math.max(1, parseInt(document.getElementById('set-fitbig').value, 10) || 5)),
         noticeOn: document.getElementById('set-noticeon').checked, noticeText: document.getElementById('set-noticetext').value.trim().slice(0, 200) };
       timeSlots = times;
@@ -1838,7 +1844,7 @@
       const selectedNames = allMenus.filter(m => state.selectedMenuIds.includes(m.id)).map(m => m.name).join(' / ');
       document.getElementById('display-selected-summary').innerText = `${state.selectedDate} ${state.selectedTime}〜 (${selectedNames})`;
       const on = document.getElementById('over-notice'), bk = state.booking;
-      const isOver = bk.lastOn && !state.dayHours[state.selectedDate] && slotMin(timeStr) + selectedDuration() > closeMin();
+      const isOver = (bk.lastOn || weeklyOn()) && !customHours(state.selectedDate) && slotMin(timeStr) + selectedDuration() > closeMin(state.selectedDate);
       on.textContent = (isOver && bk.noticeOn) ? bk.noticeText : ''; on.classList.toggle('hidden', !(isOver && bk.noticeOn && bk.noticeText));
       document.getElementById('booking-step4-container').classList.remove('hidden');
       document.getElementById('booking-step4-container').scrollIntoView({ behavior: 'smooth' });
@@ -1848,17 +1854,41 @@
     const slotKey = (d, t) => d + '_' + t.replace(':', '');
     function selectedDuration() { return allMenus.filter(m => state.selectedMenuIds.includes(m.id)).reduce((s, m) => s + (Number(m.time) || 0), 0) || 30; }
     function coveredTimes(t, dur) { const s = slotMin(t); return [...new Set([...timeSlots, ...grid30()])].filter(x => { const m = slotMin(x); return m >= s && m < s + dur; }).sort(); }
-    const closeMin = () => { const m = String(state.booking.closeTime || '20:00').match(/^(\d{1,2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : 1200; };
-    function overrideLast() {
+    // 曜日ごとの営業時間（月〜木 9:30-20:00／金 9:30-21:00／土日 9:00-19:00）。設定でオフにすると従来の全日共通になります
+    const weeklyOn = () => state.booking.weekly !== false;
+    function weekProfile(date) {
+      const dow = new Date(date + 'T00:00:00').getDay();
+      if (dow === 5) return { open: 570, close: 1260, off: 60 };
+      if (dow === 0 || dow === 6) return { open: 540, close: 1140, off: -60 };
+      return { open: 570, close: 1200, off: 0 };
+    }
+    // 平日基準の最終予約時刻（分）。メニューに「最終予約時刻」があればそれ、なければ所要時間で決める
+    function ruleLast(m) {
+      if (m.last) return slotMin(m.last);
+      const t = Number(m.time) || 0;
+      if (m.category === '縮毛矯正' && t >= 210) return 930;   // ストレート 15:30
+      if (t === 180) return 1110;                               // カットカラー等3時間 18:30
+      if (t <= 90) return 1140;                                 // カットなど 19:00
+      return null;
+    }
+    const customHours = s => { const o = state.dayHours[s]; return o && !o.std ? o : null; };
+    const closeMin = date => {
+      if (weeklyOn() && date) return weekProfile(date).close;
+      const m = String(state.booking.closeTime || '20:00').match(/^(\d{1,2}):(\d{2})$/); return m ? +m[1] * 60 + +m[2] : 1200;
+    };
+    function overrideLast(date) {
       const ms = allMenus.filter(m => state.selectedMenuIds.includes(m.id));
-      if (!ms.length || !ms.every(m => m.last)) return null;
-      return Math.min(...ms.map(m => slotMin(m.last)));
+      if (!ms.length) return null;
+      if (!weeklyOn()) { if (!ms.every(m => m.last)) return null; return Math.min(...ms.map(m => slotMin(m.last))); }
+      const ls = ms.map(ruleLast);
+      if (ls.some(x => x == null)) return null;
+      return Math.min(...ls) + weekProfile(date).off;
     }
     // 予約できる開始時刻（over = 閉店を過ぎる開始）。オフ・時間変更日は従来どおり
     function startOptions(date, dur) {
       const base = dayTimes(date);
-      if (!state.booking.lastOn || state.dayHours[date]) return base.map(t => ({ t, over: false }));
-      const close = closeMin(), ov = overrideLast();
+      if (!(state.booking.lastOn || weeklyOn()) || customHours(date)) return base.map(t => ({ t, over: false }));
+      const close = closeMin(date), ov = overrideLast(date);
       const limit = Math.max(close - dur, ov == null ? -1 : ov);
       const set = new Set(base), lastBase = slotMin(base[base.length - 1]);
       if (ov != null) grid30().forEach(t => { const m = slotMin(t); if (m > lastBase && m <= ov) set.add(t); });
@@ -2187,8 +2217,13 @@
     const toHHMM = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
     function grid30() { const a = []; for (let m = 360; m <= 1410; m += 30) a.push(toHHMM(m)); return a; }
     function dayTimes(s) {
-      const o = state.dayHours[s];
-      if (!o) return timeSlots;
+      const o = customHours(s);
+      if (!o) {
+        if (!weeklyOn()) return timeSlots;
+        const w = weekProfile(s), b = [];
+        for (let m = w.open; m <= w.close - 60; m += 30) b.push(toHHMM(m));
+        return b;
+      }
       const a = [];
       for (let m = slotMin(o.from); m <= slotMin(o.to); m += 30) a.push(toHHMM(m));
       return a;
@@ -2207,11 +2242,11 @@
     }
     function openDay(s) {
       state.customHolidays = state.customHolidays.filter(x => x !== s);
-      if (isClosedDay(s)) state.dayHours[s] = { from: timeSlots[0], to: timeSlots[timeSlots.length - 1] };
+      if (isClosedDay(s)) state.dayHours[s] = weeklyOn() ? { std: true } : { from: timeSlots[0], to: timeSlots[timeSlots.length - 1] };
       saveDayRules(s + ' を営業日にしました。');
     }
     async function setDayHours(s) {
-      const cur = state.dayHours[s] ? state.dayHours[s].from + '-' + state.dayHours[s].to : timeSlots[0] + '-' + timeSlots[timeSlots.length - 1];
+      const dt0 = dayTimes(s), cur = customHours(s) ? customHours(s).from + '-' + customHours(s).to : dt0[0] + '-' + dt0[dt0.length - 1];
       const v = await askDialog({ title: s + ' の営業時間', message: '予約を受ける「最初の時刻-最後の開始時刻」を入力してください。30分おきの枠ができます。\n例：10:00-17:00（17:00開始まで受付）\n通常の時間より遅い時間（20:00など）も、ここで追加できます。', input: true, initial: cur, ok: '保存' });
       if (v === null) return;
       const m = v.trim().match(/^(\d{1,2}):(\d{2})\s*[-〜~ー－]\s*(\d{1,2}):(\d{2})$/);
@@ -2223,7 +2258,19 @@
       state.customHolidays = state.customHolidays.filter(x => x !== s);
       saveDayRules(s + ' の営業時間を ' + from + '〜' + to + ' にしました（お客様の予約画面の時間は ' + dayTimes(s).length + ' 枠）。');
     }
-    function resetDay(s) { delete state.dayHours[s]; saveDayRules(s + ' の営業時間を通常に戻しました。'); }
+    function resetDay(s) { delete state.dayHours[s]; if (weeklyOn() && isClosedDay(s) && !state.customHolidays.includes(s)) state.dayHours[s] = { std: true }; saveDayRules(s + ' の営業時間を通常に戻しました。'); }
+
+    // 休みシフトの一括反映（2026/12〜2027/2）。月曜は休み、火曜は営業日だけ開ける
+    const SHIFT_CLOSED = ['2026-12-07','2026-12-08','2026-12-14','2026-12-15','2026-12-21','2026-12-28','2026-12-31',
+      '2027-01-01','2027-01-02','2027-01-03','2027-01-04','2027-01-11','2027-01-12','2027-01-18','2027-01-19','2027-01-25',
+      '2027-02-01','2027-02-08','2027-02-09','2027-02-15','2027-02-16','2027-02-22','2027-02-23'];
+    const SHIFT_OPEN_TUE = ['2026-12-01','2026-12-22','2026-12-29','2027-01-05','2027-01-26','2027-02-02'];
+    async function applyShiftHolidays() {
+      if (!(await askDialog({ title: '休みシフトを反映', message: '2026年12月〜2027年2月の休み（' + SHIFT_CLOSED.length + '日）と、火曜の営業日（' + SHIFT_OPEN_TUE.length + '日）を反映します。この日付の、いまの休み・営業時間の設定は上書きされます。よろしいですか？', ok: '反映する' }))) return;
+      SHIFT_CLOSED.forEach(d => { if (!state.customHolidays.includes(d)) state.customHolidays.push(d); delete state.dayHours[d]; });
+      SHIFT_OPEN_TUE.forEach(d => { state.customHolidays = state.customHolidays.filter(x => x !== d); state.dayHours[d] = { std: true }; });
+      saveDayRules('2026年12月〜2027年2月の休みを反映しました。');
+    }
     function changeCalMonth(n) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + n, 1); renderAdminCalendar(); }
     function selectCalDay(s) { calSelected = s; renderAdminCalendar(); }
 
@@ -2298,8 +2345,8 @@
       const btn = (cls, onclick, label) => `<button type="button" onclick="${onclick}" class="shrink-0 px-2.5 py-1.5 font-bold rounded-lg cursor-pointer ${cls}">${label}</button>`;
       const dctl = closedNow
         ? btn('bg-emerald-600 text-white', `openDay('${calSelected}')`, '営業日にする')
-        : btn('bg-red-100 text-red-600', `closeDay('${calSelected}')`, '休みにする') + btn('bg-slate-800 text-white', `setDayHours('${calSelected}')`, '営業時間を変更') + (state.dayHours[calSelected] ? btn('bg-gray-200 text-gray-700', `resetDay('${calSelected}')`, '通常に戻す') : '');
-      const hoursNote = state.dayHours[calSelected] ? `<p class="text-[11px] text-slate-700 mb-1">この日の営業時間：${esc(state.dayHours[calSelected].from)}〜${esc(state.dayHours[calSelected].to)}（最後の開始時刻）</p>` : '';
+        : btn('bg-red-100 text-red-600', `closeDay('${calSelected}')`, '休みにする') + btn('bg-slate-800 text-white', `setDayHours('${calSelected}')`, '営業時間を変更') + (customHours(calSelected) ? btn('bg-gray-200 text-gray-700', `resetDay('${calSelected}')`, '通常に戻す') : '');
+      const hoursNote = customHours(calSelected) ? `<p class="text-[11px] text-slate-700 mb-1">この日の営業時間：${esc(state.dayHours[calSelected].from)}〜${esc(state.dayHours[calSelected].to)}（最後の開始時刻）</p>` : '';
       h += `<div class="mt-3 bg-white border rounded-2xl p-3 shadow-sm"><div class="font-bold text-sm mb-1">${calSelected} のご予約${closedNow ? '（休業日）' : ''}</div><div class="flex flex-wrap gap-1.5 mb-2">${dctl}</div>${hoursNote}${newItems().filter(i => i.date === calSelected).map(i => newRowHtml(i, false)).join('')}<p class="text-[10px] text-gray-500 mb-2">ホットペッパー等で埋まった時間は「消し込み」を押すと、こちらの予約画面でも埋まります。</p><div class="space-y-1.5">` + times.map(t => {
         const rs = dayRes.filter(r => r.time === t);
         if (rs.length) return rs.map(r => row(t, `<div class="min-w-0 flex-1 break-words cursor-pointer" onclick="openCheckout(${r.id})"><div class="font-bold">${esc(r.name)} 様 ${visitFor(r.id) ? '<span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-emerald-600 text-white">会計済</span> ' : ''}<span class="font-normal text-gray-500">(${esc(r.phone || '電話番号なし')})</span>${r.source ? ` <span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-200">${esc(r.source)}</span>` : ''}</div><div class="text-gray-600">${esc(r.menu)}${r.dur ? `（${r.dur}分）` : ''}</div>${r.note ? `<div class="text-amber-700">📝 ${esc(r.note)}</div>` : ''}</div>` + '<div class="flex flex-col gap-1.5 shrink-0">' + btn('bg-amber-500 text-slate-900', `openCheckout(${r.id})`, '会計') + btn('bg-red-100 text-red-600', `deleteReservation(${r.id})`, '削除') + '</div>', 'bg-amber-50 border-amber-200')).join('');
