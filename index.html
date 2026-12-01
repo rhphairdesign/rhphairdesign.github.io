@@ -27,15 +27,15 @@
           <p id="header-site-sub" class="text-[11px] text-slate-400">名古屋市南区元鳴尾町 プライベートサロン</p>
         </div>
       </div>
-      <div class="flex gap-2">
-        <button type="button" onclick="showTab('booking')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs flex items-center gap-1 border border-slate-700 cursor-pointer">
+      <div class="flex gap-1.5 shrink-0">
+        <button type="button" onclick="showTab('booking')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs flex items-center gap-1 border border-slate-700 cursor-pointer whitespace-nowrap">
           <i class="fa-solid fa-calendar-check text-amber-400"></i> Web予約
         </button>
-        <button type="button" onclick="showTab('cancel')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs flex items-center gap-1 border border-slate-700 cursor-pointer">
-          <i class="fa-solid fa-calendar-check text-red-400"></i> 予約の確認・変更
+        <button type="button" onclick="openCancelTab()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs flex items-center gap-1 border border-slate-700 cursor-pointer whitespace-nowrap">
+          <i class="fa-solid fa-calendar-check text-red-400"></i> 予約確認
         </button>
-        <button type="button" onclick="openAdminAuth()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl text-xs flex items-center gap-1 shadow cursor-pointer">
-          <i class="fa-solid fa-lock"></i> 管理画面
+        <button type="button" onclick="openAdminAuth()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl text-xs flex items-center gap-1 shadow cursor-pointer whitespace-nowrap">
+          <i class="fa-solid fa-lock"></i> 管理
         </button>
       </div>
     </div>
@@ -649,10 +649,10 @@
             <i class="fa-solid fa-calendar-xmark"></i>
           </div>
           <h2 class="text-lg font-bold text-gray-800">ご予約の確認・変更</h2>
-          <p class="text-xs text-gray-500 mt-1">ご予約完了時にお知らせした「予約コード」（12文字）を入力してください。</p>
+          <p id="cancel-guide" class="text-xs text-gray-500 mt-1">ご予約完了時にお知らせした「予約コード」（12文字）を入力してください。</p>
         </div>
 
-        <form onsubmit="searchCustomerBooking(event)" class="space-y-4 max-w-md mx-auto bg-gray-50 p-5 rounded-2xl border">
+        <form id="cancel-search-form" onsubmit="searchCustomerBooking(event)" class="space-y-4 max-w-md mx-auto bg-gray-50 p-5 rounded-2xl border">
           <div>
             <label class="block text-xs font-bold text-gray-700 mb-1">予約コード</label>
             <input type="text" id="cancel-search-code" required="" placeholder="例: ABCD-EFGH-JKLM" class="w-full p-3 border rounded-xl text-sm bg-white uppercase">
@@ -662,10 +662,19 @@
           </button>
         </form>
 
+        <div id="cancel-other-link" class="hidden text-center mb-3"><button type="button" onclick="setLinkMode(false)" class="text-[11px] text-gray-500 underline cursor-pointer">別の予約コードで探す</button></div>
+
         <div id="cancel-result-container" class="mt-6 hidden">
           <h3 class="font-bold text-sm text-gray-800 mb-3 border-b pb-2">該当するご予約</h3>
           <div id="cancel-booking-list" class="space-y-3"></div>
         </div>
+      </div>
+    </div>
+
+    <!-- お客様の専用ページ（?k=専用コード） -->
+    <div id="tab-mypage" class="tab-content hidden">
+      <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-200">
+        <div id="mypage-body" class="max-w-md mx-auto"></div>
       </div>
     </div>
 
@@ -848,6 +857,13 @@
           <input type="text" id="vs-search" oninput="renderVisits()" placeholder="お名前で検索" class="w-full p-2.5 border rounded-xl bg-gray-50 text-xs mb-3">
           <div id="vs-list" class="space-y-3 max-h-80 overflow-y-auto"></div>
         </div>
+        <div class="bg-white rounded-3xl p-5 shadow-sm border">
+          <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fa-solid fa-link text-amber-600"></i> お客様ページ（専用リンク）</h3>
+          <p class="text-xs text-gray-500 mb-3">お客様ごとの専用リンクです。今後の予約と、過去の来店（日付とメニュー名だけ・金額なし）が見られます。電話番号が入っているお客様が対象です。ホットペッパーの予約は表示されません。</p>
+          <button type="button" onclick="clSyncAll()" class="w-full py-2.5 bg-slate-800 text-white font-bold rounded-xl text-xs cursor-pointer mb-3">全員のお客様ページを更新</button>
+          <input type="text" id="cl-search" oninput="renderCustLinks()" placeholder="お名前で検索" class="w-full p-2.5 border rounded-xl bg-gray-50 text-xs mb-3">
+          <div id="cl-list" class="space-y-2 text-xs max-h-96 overflow-y-auto"></div>
+        </div>
 
         <!-- 店舗からのお知らせ設定 -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
@@ -887,7 +903,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/01-b）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/01-e）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1965,11 +1981,13 @@
       }
       keys.forEach(k => { state.slots[k] = rid; });
       sendMail('booked', rid);
+      if (window.mpToken) { try { await cloud.addPend(window.mpToken, rid); } catch (e) { console.error(e); } }
       showToast('🎉 予約完了', `${name} 様、ご予約を承りました！\n予約コード: ${fmtCode(rid)}\n確認・キャンセルに必要です。画面を保存してください。${email ? '\n確認メールもお送りします（届かないときは迷惑メールもご確認ください）。' : ''}`);
       state.selectedMenuIds = [];
       document.getElementById('book-note').value = '';
       document.getElementById('booking-step4-container').classList.add('hidden');
       renderMenuList();
+      if (window.mpToken) { showTab('mypage'); window.scrollTo(0, 0); loadMyPage(window.mpToken); }
     }
 
     function loadPastBooking() {
@@ -2704,6 +2722,7 @@
       document.getElementById('book-name').value = d.n || '';
       document.getElementById('book-phone').value = d.p || '';
       document.getElementById('book-email').value = d.e || '';
+      setLinkMode(false);
       try { history.replaceState(null, '', location.pathname); } catch (e) { /* 何もしない */ }
       showTab('booking'); window.scrollTo(0, 0);
       showToast('ご予約画面です', 'ご希望の日時とメニューをお選びください。お名前などは入力済みです。');
@@ -2718,8 +2737,7 @@
         if (!ok) { showToast('見つかりません', 'すでにキャンセル済みか、コードが違います。'); return; }
       } catch (err) { console.error(err); showToast('⚠️ 失敗', 'キャンセルできませんでした。通信状況をご確認ください。'); return; }
       sendMail('cancelled', code);
-      document.getElementById('cancel-booking-list').innerHTML = '';
-      document.getElementById('cancel-result-container').classList.add('hidden');
+      setLinkMode(false);
       try { history.replaceState(null, '', location.pathname); } catch (e) { /* 何もしない */ }
       if (rebook) {
         showTab('booking'); window.scrollTo(0, 0);
@@ -2729,13 +2747,137 @@
       }
     }
 
+    // リンクから開いたときは検索欄を隠す（「別の予約コードで探す」で戻せる）
+    function setLinkMode(on) {
+      const f = document.getElementById('cancel-search-form'), g = document.getElementById('cancel-guide'), o = document.getElementById('cancel-other-link');
+      if (f) f.classList.toggle('hidden', !!on);
+      if (g) g.classList.toggle('hidden', !!on);
+      if (o) o.classList.toggle('hidden', !on);
+      if (!on) {
+        document.getElementById('cancel-search-code').value = '';
+        document.getElementById('cancel-booking-list').innerHTML = '';
+        document.getElementById('cancel-result-container').classList.add('hidden');
+      }
+    }
+    function openCancelTab() {
+      const hasResult = !document.getElementById('cancel-result-container').classList.contains('hidden');
+      if (!hasResult) setLinkMode(false);
+      showTab('cancel');
+    }
+
     // メールのリンク（?c=予約コード）から開いたとき、その予約を自動で表示する
     function openFromLink() {
+      let k = '';
+      try { k = (new URLSearchParams(location.search).get('k') || '').toLowerCase().replace(/[^a-z0-9]/g, ''); } catch (e) {}
+      if (k.length === 24) { showTab('mypage'); loadMyPage(k); return; }
       let c = '';
       try { c = (new URLSearchParams(location.search).get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); } catch (e) { return; }
       if (c.length !== 12) return;
       showTab('cancel');
       document.getElementById('cancel-search-code').value = c;
+      setLinkMode(true);
+      searchCustomerBooking({ preventDefault() {} });
+    }
+
+    // ---- お客様ページ（専用リンク） ----
+    const clDigits = p => String(p || '').replace(/[^0-9]/g, '');
+    const clEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    function clLinks() { try { const v = cloud.get('rhp_custlinks_nocoup'); const o = v ? JSON.parse(v) : {}; return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
+    function clNewToken() { const a = new Uint8Array(24); crypto.getRandomValues(a); const c = 'abcdefghijkmnpqrstuvwxyz23456789'; return Array.from(a, x => c[x % 32]).join(''); }
+    function clCustomers() {
+      const m = new Map();
+      const add = (name, phone) => { const k = clDigits(phone); if (k.length < 8) return; if (!m.has(k)) m.set(k, { key: k, name: name || '', phone: phone || '' }); else if (name) m.get(k).name = name; };
+      (state.visits || []).forEach(v => add(v.name, v.phone));
+      (state.reservations || []).forEach(r => add(r.name, r.phone));
+      return m;
+    }
+    function clBuild(key, name) {
+      const dd = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
+      const today = dd(0), lo = dd(-183), hi = dd(183);
+      const prod = new Set((state.products || []).map(p => p.name));
+      const up = (state.reservations || []).filter(r => clDigits(r.phone) === key && r.date >= today && r.date <= hi)
+        .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')))
+        .map(r => ({ c: String(r.rid || '').replace(/[^A-Z0-9]/g, ''), date: r.date, time: r.time || '', menu: r.menu || '' }));
+      const vs = (state.visits || []).filter(v => clDigits(v.phone) === key && v.date >= lo && v.date <= today)
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map(v => ({ date: v.date, menus: (v.items || []).filter(x => !prod.has(x.n)).map(x => x.n) }));
+      return { name: name || '', upcoming: up, visits: vs, pend: [], updatedAt: Date.now() };
+    }
+    async function clSync(keys) {
+      const links = clLinks(), cus = clCustomers(), arr = []; let changed = false;
+      keys.forEach(k => { const c = cus.get(k); if (!c) return; if (!links[k]) { links[k] = clNewToken(); changed = true; } arr.push({ token: links[k], data: clBuild(k, c.name) }); });
+      if (changed) cloud.set('rhp_custlinks_nocoup', JSON.stringify(links));
+      await cloud.putPages(arr);
+      return links;
+    }
+    async function clSyncAll() {
+      const keys = Array.from(clCustomers().keys());
+      try { await clSync(keys); renderCustLinks(); showToast('更新しました', keys.length + '人のお客様ページを更新しました。'); }
+      catch (e) { console.error(e); notify('お客様ページを更新できませんでした。\n（' + errText(e) + '）'); }
+    }
+    async function copyCustLink(key) {
+      let links;
+      try { links = await clSync([key]); } catch (e) { console.error(e); notify('リンクを作れませんでした。\n（' + errText(e) + '）'); return; }
+      const url = location.origin + location.pathname + '?k=' + links[key];
+      try { await navigator.clipboard.writeText(url); showToast('コピーしました', 'お客様に送るリンクをコピーしました。'); }
+      catch (e) { await askDialog({ title: 'このリンクをコピーしてください', input: true, initial: url, ok: 'OK', single: true }); }
+      renderCustLinks();
+    }
+    function renderCustLinks() {
+      const el = document.getElementById('cl-list'); if (!el) return;
+      const q = (document.getElementById('cl-search').value || '').trim(), links = clLinks();
+      const arr = Array.from(clCustomers().values()).filter(c => !q || (c.name || '').includes(q)).sort((a, b) => (a.name || '').localeCompare(b.name || '', 'ja'));
+      const shown = arr.slice(0, 30);
+      let h = shown.map(c => `<div class="flex items-center justify-between gap-2 p-2.5 border rounded-xl bg-gray-50"><div class="min-w-0"><div class="font-bold text-gray-800 truncate">${clEsc(c.name)} 様</div><div class="text-gray-500">${clEsc(c.phone)}${links[c.key] ? '' : '（リンク未発行）'}</div></div><button type="button" onclick="copyCustLink('${c.key}')" class="px-3 py-2 bg-amber-500 text-slate-900 font-bold rounded-xl whitespace-nowrap cursor-pointer">リンクをコピー</button></div>`).join('');
+      if (!shown.length) h = '<p class="text-gray-500">該当するお客様がいません。</p>';
+      if (arr.length > shown.length) h += `<p class="text-gray-500">ほか ${arr.length - shown.length} 人。お名前で絞り込んでください。</p>`;
+      el.innerHTML = h;
+    }
+    { const __rv = renderVisits; renderVisits = function () { __rv.apply(this, arguments); try { renderCustLinks(); } catch (e) {} }; }
+
+    // お客様側：専用ページの表示
+    let mpData = null;
+    const mpDate = s => { const d = new Date(s + 'T00:00:00'); return (d.getMonth() + 1) + '月' + d.getDate() + '日（' + '日月火水木金土'[d.getDay()] + '）'; };
+    async function loadMyPage(k) {
+      const box = document.getElementById('mypage-body');
+      box.innerHTML = '<p class="text-center text-sm text-gray-500">読み込み中…</p>';
+      let d = null;
+      try { d = await cloud.getPage(k); } catch (e) { console.error(e); }
+      if (!d) { box.innerHTML = '<p class="text-center text-sm text-gray-600">ページが見つかりませんでした。<br>リンクをご確認ください。</p><button type="button" onclick="showTab(\'booking\')" class="mt-4 w-full py-3 bg-slate-900 text-white font-bold rounded-xl text-sm cursor-pointer">ご予約はこちら</button>'; return; }
+      window.mpToken = k;
+      try {
+        const today = ymd(new Date());
+        const codes = Array.from(new Set([...(d.upcoming || []).map(x => x.c), ...(d.pend || [])].filter(c => /^[A-Z0-9]{12}$/.test(c))));
+        const live = await Promise.all(codes.map(async c => { try { const r = await cloud.getByCode(c); return r ? { c, date: r.date, time: r.time || '', menu: r.menu || '' } : null; } catch (e) { return undefined; } }));
+        const old = {}; (d.upcoming || []).forEach(x => { old[x.c] = x; });
+        d.upcoming = codes.map((c, i) => live[i] === undefined ? old[c] : live[i]).filter(x => x && x.date >= today)
+          .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+      } catch (e) { console.error(e); }
+      mpData = d; mpShow('up');
+    }
+    function mpShow(w) {
+      const d = mpData, box = document.getElementById('mypage-body'); if (!d) return;
+      const on = 'bg-slate-900 text-white', off = 'bg-gray-100 text-gray-700';
+      let list = '';
+      if (w === 'up') {
+        list = (d.upcoming || []).map(x => `<div class="p-3 border rounded-xl bg-gray-50"><div class="font-bold text-gray-800 text-sm">${clEsc(mpDate(x.date))} ${clEsc(x.time)}</div><div class="text-xs text-gray-600 mt-1">${clEsc(x.menu)}</div>${x.c ? `<button type="button" onclick="mpOpen('${x.c}')" class="mt-2 w-full py-2.5 bg-white border font-bold rounded-xl text-xs cursor-pointer">この予約を確認・変更する</button>` : ''}</div>`).join('')
+          || '<p class="text-sm text-gray-500 text-center py-4">今後のご予約はありません。</p>';
+        list += '<p class="text-[11px] text-gray-400 mt-2">※ ホットペッパーでのご予約は表示されません。</p>';
+      } else {
+        list = (d.visits || []).map(x => `<div class="p-3 border rounded-xl bg-gray-50"><div class="font-bold text-gray-800 text-sm">${clEsc(mpDate(x.date))}</div><div class="text-xs text-gray-600 mt-1">${clEsc((x.menus || []).join('、') || '—')}</div></div>`).join('')
+          || '<p class="text-sm text-gray-500 text-center py-4">過去半年のご来店記録はありません。</p>';
+      }
+      const upd = d.updatedAt ? new Date(d.updatedAt) : null;
+      box.innerHTML = `<h2 class="text-lg font-bold text-gray-800 text-center mb-4">${clEsc(d.name)} 様</h2>
+        <div class="grid grid-cols-2 gap-2 mb-4"><button type="button" onclick="mpShow('up')" class="py-3 rounded-xl text-sm font-bold cursor-pointer ${w === 'up' ? on : off}">今後のご予約</button><button type="button" onclick="mpShow('past')" class="py-3 rounded-xl text-sm font-bold cursor-pointer ${w === 'past' ? on : off}">過去のご来店</button></div>
+        <div class="space-y-2">${list}</div>
+        <button type="button" onclick="showTab('booking'); window.scrollTo(0, 0);" class="mt-5 w-full py-3.5 bg-amber-500 text-slate-900 font-bold rounded-xl text-sm cursor-pointer">ご予約はこちら</button>
+        ${upd ? `<p class="text-[11px] text-gray-400 mt-3 text-center">${upd.getMonth() + 1}/${upd.getDate()} 時点の情報です</p>` : ''}`;
+    }
+    function mpOpen(c) {
+      showTab('cancel'); window.scrollTo(0, 0);
+      document.getElementById('cancel-search-code').value = c;
+      setLinkMode(true);
       searchCustomerBooking({ preventDefault() {} });
     }
 
@@ -2919,7 +3061,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, onSnapshot, runTransaction, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, onSnapshot, runTransaction, writeBatch, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
     import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
     const ADMIN_EMAIL = 'rhphairdesign@gmail.com';
@@ -2935,7 +3077,7 @@
     const auth = getAuth(app);
     const col = n => collection(db, n);
     const cloud = window.cloud;
-    const adminKeys = ['rhp_kartes_nocoup', 'rhp_products_nocoup', 'rhp_visits_nocoup', 'rhp_prodgenres_nocoup'];
+    const adminKeys = ['rhp_kartes_nocoup', 'rhp_products_nocoup', 'rhp_visits_nocoup', 'rhp_prodgenres_nocoup', 'rhp_custlinks_nocoup'];
     cloud.save = (key, val) => setDoc(doc(col(adminKeys.includes(key) ? 'admin' : 'appdata'), key), { value: val, updatedAt: Date.now() });
 
     cloud.login = pw => signInWithEmailAndPassword(auth, ADMIN_EMAIL, pw);
@@ -2947,6 +3089,15 @@
       tx.set(doc(col('refs'), data.ref), { rid });
       keys.forEach(k => tx.set(doc(col('slots'), k), { ref: data.ref, kind: 'R', d: data.date, t: data.time }));
     });
+    cloud.getPage = async k => { const s = await getDoc(doc(col('cpages'), k)); return s.exists() ? s.data() : null; };
+    cloud.addPend = (k, rid) => updateDoc(doc(col('cpages'), k), { pend: arrayUnion(rid) });
+    cloud.putPages = async arr => {
+      for (let i = 0; i < arr.length; i += 400) {
+        const b = writeBatch(db);
+        arr.slice(i, i + 400).forEach(x => b.set(doc(col('cpages'), x.token), x.data));
+        await b.commit();
+      }
+    };
     cloud.getByCode = async rid => { const s = await getDoc(doc(col('reservations'), rid)); return s.exists() ? s.data() : null; };
     cloud.cancel = async rid => {
       const s = await getDoc(doc(col('reservations'), rid));
