@@ -890,7 +890,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/02-a）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/03-a）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2790,6 +2790,25 @@
       await cloud.putPages(arr);
       return links;
     }
+    // 予約が変わったら、専用リンク発行済みのお客様ページを自動で更新する（管理画面を開いている間だけ）
+    let clAutoTimer = null; const clLast = {};
+    window.clAutoSync = function () {
+      clearTimeout(clAutoTimer);
+      clAutoTimer = setTimeout(async () => {
+        try {
+          const links = clLinks(), cus = clCustomers(), arr = [], mark = {};
+          Object.keys(links).forEach(k => {
+            const c = cus.get(k); if (!c) return;
+            const data = clBuild(k, c.name), sig = JSON.stringify({ n: data.name, u: data.upcoming, v: data.visits });
+            if (clLast[k] === sig) return;
+            arr.push({ token: links[k], data }); mark[k] = sig;
+          });
+          if (!arr.length) return;
+          await cloud.putPages(arr);
+          Object.assign(clLast, mark);
+        } catch (e) { console.error('auto sync', e); }
+      }, 4000);
+    };
     async function clSyncAll() {
       const keys = Array.from(clCustomers().keys());
       try { await clSync(keys); renderCustLinks(); showToast('更新しました', keys.length + '人のお客様ページを更新しました。'); }
@@ -3117,6 +3136,7 @@
         const a = []; snap.forEach(d => a.push({ ...d.data(), rid: d.id }));
         a.sort((x, y) => (y.createdAt || 0) - (x.createdAt || 0));
         cloud.setReservations(a);
+        if (window.clAutoSync) window.clAutoSync();
       }, err => { console.error(err); notify('予約データを読み込めません。\n（' + errText(err) + '）'); }));
       unsubs.push(onSnapshot(col('bmemo'), snap => {
         const m = {}; snap.forEach(d => { m[d.id] = d.data().memo || ''; });
