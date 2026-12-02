@@ -17,24 +17,24 @@
 
   <!-- ヘッダー -->
   <header class="bg-slate-900 text-white shadow-md sticky top-0 z-40">
-    <div class="max-w-3xl mx-auto px-4 py-3 flex justify-between items-center">
-      <div class="flex items-center gap-3">
-        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center font-bold text-slate-900 shadow">
+    <div class="max-w-3xl mx-auto px-4 py-2.5">
+      <div class="flex items-center gap-3 mb-2">
+        <div class="w-10 h-10 rounded-full bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center font-bold text-slate-900 shadow" style="flex-shrink:0">
           RHP
         </div>
-        <div>
+        <div style="min-width:0">
           <h1 id="header-site-title" class="text-base font-bold tracking-wider">RHP HAIR DESIGN</h1>
           <p id="header-site-sub" class="text-[11px] text-slate-400">名古屋市南区元鳴尾町 プライベートサロン</p>
         </div>
       </div>
-      <div class="flex gap-1.5 shrink-0">
-        <button type="button" onclick="showTab('booking')" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs flex items-center gap-1 border border-slate-700 cursor-pointer whitespace-nowrap">
+      <div class="grid grid-cols-3 gap-2">
+        <button type="button" onclick="showTab('booking')" class="py-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs flex items-center justify-center gap-1 border border-slate-700 cursor-pointer" style="white-space:nowrap">
           <i class="fa-solid fa-calendar-check text-amber-400"></i> Web予約
         </button>
-        <button type="button" onclick="openCancelTab()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs flex items-center gap-1 border border-slate-700 cursor-pointer whitespace-nowrap">
+        <button type="button" onclick="openCancelTab()" class="py-2 bg-slate-800 hover:bg-slate-700 rounded-xl text-xs flex items-center justify-center gap-1 border border-slate-700 cursor-pointer" style="white-space:nowrap">
           <i class="fa-solid fa-calendar-check text-red-400"></i> 予約確認
         </button>
-        <button type="button" onclick="openAdminAuth()" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl text-xs flex items-center gap-1 shadow cursor-pointer whitespace-nowrap">
+        <button type="button" onclick="openAdminAuth()" class="py-2 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl text-xs flex items-center justify-center gap-1 shadow cursor-pointer" style="white-space:nowrap">
           <i class="fa-solid fa-lock"></i> 管理
         </button>
       </div>
@@ -80,19 +80,6 @@
         </div>
         <h4 id="news-title-display" class="font-bold text-sm text-gray-800 mb-1"></h4>
         <p id="news-content-display" class="text-xs text-gray-600 leading-relaxed whitespace-pre-wrap"></p>
-      </div>
-
-      <!-- かんたん再予約（リピーター向け） -->
-      <div class="bg-white rounded-3xl p-5 shadow-sm border border-gray-200 mb-6">
-        <h3 class="font-bold text-gray-800 text-sm mb-2 flex items-center gap-2">
-          <i class="fa-solid fa-rotate text-amber-500"></i> リピーター様向け「かんたん過去履歴から再予約」
-        </h3>
-        <div class="flex gap-2">
-          <input type="tel" id="repeat-phone-input" placeholder="ご登録のお電話番号を入力..." class="flex-1 p-3 border rounded-xl text-xs bg-gray-50">
-          <button type="button" onclick="loadPastBooking()" class="px-4 py-3 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-xl text-xs shadow cursor-pointer">
-            前回メニューを呼出
-          </button>
-        </div>
       </div>
 
       <!-- STEP 1: メニュー選択 -->
@@ -903,7 +890,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/01-e）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/01-f）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1988,16 +1975,6 @@
       document.getElementById('booking-step4-container').classList.add('hidden');
       renderMenuList();
       if (window.mpToken) { showTab('mypage'); window.scrollTo(0, 0); loadMyPage(window.mpToken); }
-    }
-
-    function loadPastBooking() {
-      const phone = document.getElementById('repeat-phone-input').value.trim();
-      const past = state.reservations.find(r => r.phone === phone);
-      if (past) {
-        showToast('ご予約履歴発見', `過去の予約 (${past.menu}) のメニューを選択状態にセットしました！`);
-      } else {
-        notify('該当する電話番号の過去予約は見つかりませんでした。');
-      }
     }
 
     function copySourceCode() {
