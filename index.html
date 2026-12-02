@@ -890,7 +890,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/01-f）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/02-a）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1474,9 +1474,9 @@
 
   <script>
     const MAIL_URL = 'https://script.google.com/macros/s/AKfycbz5CgVs2GQrEM4HXDqFo1WD9HqrgvsGHHLhb1WKC1CiDZrsUf40A9UDu8SQCB1-gaS1NQ/exec';
-    async function sendMailWait(type, code) {
+    async function sendMailWait(type, code, k) {
       try {
-        const res = await fetch(MAIL_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type, code }) });
+        const res = await fetch(MAIL_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type, code, k: k || '' }) });
         return (await res.text()).trim();
       } catch (e) { return 'unknown'; }
     }
@@ -1484,17 +1484,20 @@
       const r = state.reservations.find(x => x.rid === rid);
       if (!r || !r.email) { notify('この予約にはメールアドレスがありません。'); return; }
       if (!(await askDialog({ title: r.name + ' 様へ確認メールを送りますか？', message: r.email + ' に、ご予約の内容と予約コードをお送りします。', ok: '送る' }))) return;
-      const res = await sendMailWait('remind', rid);
+      // お客様ページの専用コードを用意して、メールにリンクを入れる（作れなければリンクなしで送る）
+      let k = '';
+      try { const key = clDigits(r.phone); if (key.length >= 8) { const links = await clSync([key]); k = links[key] || ''; } } catch (e) { console.error(e); }
+      const res = await sendMailWait('remind', rid, k);
       if (res === 'ok') showToast('✅ 送信しました', r.name + ' 様へ確認メールを送りました。');
       else if (res === 'wait') notify('同じお客様には、1時間に1回までしか送れません。しばらくしてからお試しください。');
       else if (res === 'skip') notify('送信できませんでした。予約が見つからないか、読み込みに失敗しました。');
       else if (res === 'unknown') showToast('送信をお願いしました', 'お客様に届くまで、数十秒かかります。（結果は確認できませんでした）');
       else notify('送信できませんでした。\n（' + res + '）');
     }
-    function sendMail(type, code) {
+    function sendMail(type, code, k) {
       if (!MAIL_URL) return;
       try {
-        fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type, code }) }).catch(() => {});
+        fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type, code, k: k || '' }) }).catch(() => {});
       } catch (e) { /* メールが送れなくても予約はそのまま */ }
     }
     const cloud = window.cloud = {
@@ -1967,7 +1970,7 @@
         return;
       }
       keys.forEach(k => { state.slots[k] = rid; });
-      sendMail('booked', rid);
+      sendMail('booked', rid, window.mpToken || '');
       if (window.mpToken) { try { await cloud.addPend(window.mpToken, rid); } catch (e) { console.error(e); } }
       showToast('🎉 予約完了', `${name} 様、ご予約を承りました！\n予約コード: ${fmtCode(rid)}\n確認・キャンセルに必要です。画面を保存してください。${email ? '\n確認メールもお送りします（届かないときは迷惑メールもご確認ください）。' : ''}`);
       state.selectedMenuIds = [];
