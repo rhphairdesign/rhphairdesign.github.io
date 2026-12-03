@@ -817,8 +817,7 @@
         <!-- 会計 -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fa-solid fa-receipt text-amber-600"></i> 会計</h3>
-          <p class="text-xs text-gray-500 mb-3">予約カレンダーでお客様のお名前をタップすると、そのお客様の会計が開きます。予約のないお客様はこちらから。</p>
-          <button type="button" onclick="openCheckout(null)" class="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl shadow transition cursor-pointer">予約なしで会計を開く</button>
+          <p class="text-xs text-gray-500">予約カレンダーでお客様のお名前をタップすると、そのお客様の会計が開きます。</p>
         </div>
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2"><i class="fa-solid fa-bag-shopping text-amber-600"></i> 商品一覧（管理側のみ）</h3>
@@ -831,6 +830,8 @@
           </div>
           <button type="button" onclick="addProduct()" class="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl shadow transition cursor-pointer mb-2">＋ 商品を登録</button>
           <button type="button" onclick="seedProducts()" class="w-full py-2.5 bg-slate-800 hover:bg-slate-700 text-white font-bold rounded-xl shadow transition cursor-pointer mb-4 text-xs">初期の店販66品をまとめて登録（登録済みは飛ばします）</button>
+          <button type="button" onclick="sortProducts(true)" class="w-full py-2.5 bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold rounded-xl transition cursor-pointer mb-1 text-xs">商品の並びを自動で整える（ブランド順・サイズ順）</button>
+          <p class="text-[11px] text-gray-400 mb-4">整えたあと、各商品の「↑」「↓」で1つずつ動かせます。</p>
           <div class="text-xs font-bold text-gray-600 mb-2">商品のジャンル（追加・削除できます）</div>
           <div id="pg-admin" class="flex flex-wrap gap-1.5 mb-2 text-xs"></div>
           <div class="flex gap-2 mb-4 text-xs">
@@ -890,7 +891,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/03-a）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/04-a）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2285,7 +2286,8 @@
 
     // ---- 新着（ホットペッパー予約・キャンセル、Web予約）----
     const NEW_START = 1795875262000;
-    const NEW_LABEL = { hp_book: 'ホットペッパー予約', hp_cancel: 'ホットペッパーキャンセル', hp_cancel_manual: 'ホットペッパーキャンセル（手で消し込み解除）', web_book: 'Web予約' };
+    const CLOSE_START = 1796310000000;
+    const NEW_LABEL = { close_web: 'SALON BOARDで枠を閉じる（Web予約）', close_tel: 'SALON BOARDで枠を閉じる（電話予約）', hp_book: 'ホットペッパー予約', hp_cancel: 'ホットペッパーキャンセル', hp_cancel_manual: 'ホットペッパーキャンセル（手で消し込み解除）', web_book: 'Web予約' };
     function newItems() {
       const out = [], todayS = ymd(new Date());
       Object.keys(state.newlog || {}).forEach(id => {
@@ -2299,11 +2301,17 @@
         if (a && a.seen === true) return;
         out.push({ id, kind: 'web_book', date: r.date, time: r.time || '', name: r.name || '', menu: r.menu || '', ts: Number(r.createdAt || 0) });
       });
+      state.reservations.forEach(r => {
+        if (!(Number(r.createdAt || 0) >= CLOSE_START)) return;
+        const id = 'close_' + r.rid, a = (state.newlog || {})[id];
+        if (a && a.seen === true) return;
+        out.push({ id, kind: r.source === '電話' ? 'close_tel' : 'close_web', date: r.date, time: r.time || '', name: r.name || '', menu: r.menu || '', ts: Number(r.createdAt || 0) });
+      });
       return out.filter(i => i.date >= todayS).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
     }
     function newRowHtml(i, withDate) {
-      const c = i.kind === 'web_book' ? 'bg-sky-100 text-sky-800' : (i.kind === 'hp_book' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700');
-      return `<div class="flex gap-2 items-center text-xs p-2 rounded-xl border bg-amber-50 border-amber-300"><div class="min-w-0 flex-1 break-words cursor-pointer" onclick="jumpNew('${i.date}')"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500 text-white">NEW</span> <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${c}">${esc(NEW_LABEL[i.kind] || i.kind)}</span><div class="font-bold mt-0.5">${withDate ? esc(i.date.slice(5).replace('-', '/')) + ' ' : ''}${esc(i.time)}〜 ${esc(i.name)}${i.name ? ' 様' : ''}</div>${i.menu ? '<div class="text-gray-500">' + esc(i.menu) + '</div>' : ''}</div><button type="button" onclick="ackNewItems(['${i.id}'])" class="shrink-0 px-3 py-2 bg-slate-800 text-white font-bold rounded-lg cursor-pointer">確認</button></div>`;
+      const isClose = String(i.kind).indexOf('close_') === 0, c = isClose ? 'bg-violet-100 text-violet-800' : i.kind === 'web_book' ? 'bg-sky-100 text-sky-800' : (i.kind === 'hp_book' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700');
+      return `<div class="flex gap-2 items-center text-xs p-2 rounded-xl border bg-amber-50 border-amber-300"><div class="min-w-0 flex-1 break-words cursor-pointer" onclick="jumpNew('${i.date}')"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500 text-white">NEW</span> <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${c}">${esc(NEW_LABEL[i.kind] || i.kind)}</span><div class="font-bold mt-0.5">${withDate ? esc(i.date.slice(5).replace('-', '/')) + ' ' : ''}${esc(i.time)}〜 ${esc(i.name)}${i.name ? ' 様' : ''}</div>${i.menu ? '<div class="text-gray-500">' + esc(i.menu) + '</div>' : ''}</div><button type="button" onclick="ackNewItems(['${i.id}'])" class="shrink-0 px-3 py-2 bg-slate-800 text-white font-bold rounded-lg cursor-pointer">${isClose ? '閉じた' : '確認'}</button></div>`;
     }
     function renderNewBox() {
       const el = document.getElementById('new-box');
@@ -2314,7 +2322,7 @@
     }
     function jumpNew(d) { const p = d.split('-'); calMonth = new Date(+p[0], +p[1] - 1, 1); calSelected = d; renderAdminCalendar(); }
     async function ackNewItems(ids) {
-      const items = newItems(), pick = ids ? items.filter(i => ids.indexOf(i.id) >= 0) : items;
+      const items = newItems(), pick = ids ? items.filter(i => ids.indexOf(i.id) >= 0) : items.filter(i => String(i.kind).indexOf('close_') !== 0);
       if (!pick.length) return;
       try { await cloud.ackNew(pick.map(i => ({ id: i.id, kind: i.kind }))); }
       catch (err) { console.error(err); notify('確認の記録ができませんでした。\n（' + errText(err) + '）'); }
@@ -2916,7 +2924,7 @@
       if (state.prodGenres.includes(cur)) sel.value = cur;
       document.getElementById('pg-admin').innerHTML = state.prodGenres.map((g, i) => `<span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 font-bold">${esc(g)}${g === 'その他' ? '' : `<button type="button" onclick="delProdGenre(${i})" class="text-red-500 cursor-pointer">×</button>`}</span>`).join('');
       const groups = state.prodGenres.map(g => ({ g, items: state.products.filter(p => p.genre === g) })).filter(x => x.items.length);
-      document.getElementById('pr-list').innerHTML = groups.map(x => `<div><div class="text-[11px] font-bold text-amber-700 mb-1">${esc(x.g)}（${x.items.length}）</div><div class="space-y-1.5">` + x.items.map(p => `<div class="flex justify-between items-center gap-2 text-xs p-2 border rounded-xl bg-gray-50"><span class="min-w-0 break-words">${esc(p.name)} ${yen(p.price)}</span><button type="button" onclick="delProduct(${p.id})" class="shrink-0 text-red-500 cursor-pointer">削除</button></div>`).join('') + '</div></div>').join('') || '<p class="text-xs text-gray-400">商品は未登録です。</p>';
+      document.getElementById('pr-list').innerHTML = groups.map(x => `<div><div class="text-[11px] font-bold text-amber-700 mb-1">${esc(x.g)}（${x.items.length}）</div><div class="space-y-1.5">` + x.items.map((p, k) => `<div class="flex justify-between items-center gap-2 text-xs p-2 border rounded-xl bg-gray-50"><span class="min-w-0 break-words flex-1">${esc(p.name)} ${yen(p.price)}</span><button type="button" onclick="moveProduct(${p.id},-1)" class="shrink-0 w-8 h-8 rounded-lg bg-white border font-bold cursor-pointer ${k === 0 ? 'opacity-30' : ''}">↑</button><button type="button" onclick="moveProduct(${p.id},1)" class="shrink-0 w-8 h-8 rounded-lg bg-white border font-bold cursor-pointer ${k === x.items.length - 1 ? 'opacity-30' : ''}">↓</button><button type="button" onclick="delProduct(${p.id})" class="shrink-0 text-red-500 cursor-pointer pl-1">削除</button></div>`).join('') + '</div></div>').join('') || '<p class="text-xs text-gray-400">商品は未登録です。</p>';
       renderVisits();
     }
     function addProduct() {
@@ -2928,6 +2936,33 @@
       renderAcct(); document.getElementById('pr-name').focus();
     }
     const SEED_PRODUCTS = [["シャンプー", "ノディア ティントシャンプー 紫色", 2420], ["シャンプー", "イーラル スカルプシャンプー", 4400], ["シャンプー", "コタ 5sh 750ml", 6050], ["シャンプー", "ネイチャーディープ リペア", 2420], ["シャンプー", "コタ クチュール フランネル 詰め替え", 6820], ["シャンプー", "コタセラ sh 800ml", 6600], ["シャンプー", "艶髪 リペア 1000ml", 4840], ["シャンプー", "コタ 5sh 300ml", 3080], ["シャンプー", "コタ クチュール 600", 7700], ["シャンプー", "コタ 7sh 300ml", 3080], ["シャンプー", "コタ 9sh 300ml", 3080], ["シャンプー", "コタセラ sh 300ml", 3080], ["シャンプー", "コタ 7sh 750ml", 6050], ["シャンプー", "コタ 9sh 750ml", 6050], ["シャンプー", "コタセラ sh 750ml", 6050], ["シャンプー", "コタ 5sh 800ml", 6600], ["シャンプー", "コタ 7sh 800ml", 6600], ["シャンプー", "コタ 9sh 800ml", 6600], ["シャンプー", "コタクチュール ベルベット sh 550ml 詰め", 6820], ["シャンプー", "コタ3sh750", 6050], ["シャンプー", "クチュール フランネル 300ml", 4290], ["ヘアパック・トリートメント", "リンケージ", 660], ["ヘアパック・トリートメント", "イーラル ハニーパック", 2420], ["ヘアパック・トリートメント", "コタセラTR 200g", 3410], ["ヘアパック・トリートメント", "コタセラ tr 750g", 7920], ["ヘアパック・トリートメント", "トリートメントkpx", 1430], ["ヘアパック・トリートメント", "コタ tr 800g", 8470], ["ヘアパック・トリートメント", "ネイチャーディープ リペア", 2420], ["ヘアパック・トリートメント", "艶髪 リペア 1000g", 7260], ["ヘアパック・トリートメント", "コタtr200(新)", 3410], ["ヘアパック・トリートメント", "コタ クチュール 600", 9900], ["ヘアパック・トリートメント", "コタ 5TR 200g", 3410], ["ヘアパック・トリートメント", "コタ 7TR 200g", 3410], ["ヘアパック・トリートメント", "コタ 9TR 200g", 3410], ["ヘアパック・トリートメント", "コタ 5tr 750g", 7920], ["ヘアパック・トリートメント", "コタ 7tr 750g", 7920], ["ヘアパック・トリートメント", "コタ 9tr 750g", 7920], ["ヘアパック・トリートメント", "コタ 5tr 800g", 8470], ["ヘアパック・トリートメント", "コタ 7tr 800g", 8470], ["ヘアパック・トリートメント", "コタ 9tr 800g", 8470], ["ヘアパック・トリートメント", "コタクチュール ベルベット tr 550g 詰め", 9020], ["ヘアパック・トリートメント", "コタ3tr750", 7920], ["アウトバストリートメント", "エルジューダ サントリートメント エマルジョン", 3080], ["アウトバストリートメント", "エルジューダ サントリートメント オイル", 3080], ["アウトバストリートメント", "bb1", 3630], ["アウトバストリートメント", "艶髪エッセンスミスト", 2640], ["アウトバストリートメント", "ネイチャーディープ ミルク", 2200], ["アウトバストリートメント", "ネイチャーディープ オイル", 2200], ["アウトバストリートメント", "エルジューダ サンプロテクト", 3380], ["アウトバストリートメント", "リケラエマルジョン 80g", 2970], ["アウトバストリートメント", "リケラエマルジョン 200g", 4620], ["アウトバストリートメント", "リケラミスト 200ml", 3740], ["アウトバストリートメント", "リケラオイル", 5280], ["頭皮ケア", "ネイチャーディープ スカルプ", 3300], ["ヘアスプレー・ヘアミスト", "インプライム アートスプレー 180g", 1650], ["ヘアスプレー・ヘアミスト", "ミーファ uv ホワイトティー", 1320], ["ヘアワックス・クリーム", "プリズナー12", 2200], ["ヘアワックス・クリーム", "エトラス グリックス 100g", 2310], ["ヘアワックス・クリーム", "エトラス セミドライクリーム 80g", 2310], ["ヘアワックス・クリーム", "アリミノWハード", 1100], ["その他スタイリング", "トラックオイル", 4180], ["その他スタイリング", "ナイン スプレー9", 2090], ["その他スタイリング", "プリズナー9", 1980], ["その他スタイリング", "ヒトヨニ11", 1980], ["その他スタイリング", "スタイリングバーム", 2200], ["その他", "バイブルグロスファクター", 7150]];
+    function prodSortKey(p) {
+      const n = String(p.name || '').replace(/\s+/g, ' ').trim();
+      let rank = 10, brand = n.split(' ')[0];
+      if (/^(コタ ?クチュール|クチュール)/.test(n)) { rank = 3; brand = 'コタクチュール'; }
+      else if (/^コタセラ/.test(n)) { rank = 2; brand = 'コタセラ'; }
+      else if (/^コタ/.test(n)) { rank = 1; brand = 'コタ'; }
+      const g = n.match(/(\d)\s*(sh|tr)/i), grade = g ? Number(g[1]) : 0;
+      const z = n.match(/(\d+)\s*(ml|g)\b/i) || n.match(/(\d{3,4})(?!.*\d)/), size = z ? Number(z[1]) : 0;
+      const kind = /tr/i.test(n.replace(/ml/gi, '')) ? 1 : 0;
+      return { rank, brand, kind, grade, size, n };
+    }
+    function sortProducts(ask) {
+      const gi = g => { const i = state.prodGenres.indexOf(g); return i < 0 ? 999 : i; };
+      state.products = state.products.map((p, i) => ({ p, i, k: prodSortKey(p) })).sort((a, b) =>
+        gi(a.p.genre) - gi(b.p.genre) || a.k.rank - b.k.rank || a.k.brand.localeCompare(b.k.brand, 'ja') ||
+        a.k.grade - b.k.grade || a.k.size - b.k.size || a.k.n.localeCompare(b.k.n, 'ja') || a.i - b.i).map(x => x.p);
+      saveProducts(); renderAcct();
+      if (ask) showToast('✅ 並べ替え完了', '商品をブランド順・サイズ順に整えました。');
+    }
+    function moveProduct(id, d) {
+      const i = state.products.findIndex(p => p.id === id); if (i < 0) return;
+      const g = state.products[i].genre; let j = i + d;
+      while (j >= 0 && j < state.products.length && state.products[j].genre !== g) j += d;
+      if (j < 0 || j >= state.products.length) return;
+      const t = state.products[i]; state.products[i] = state.products[j]; state.products[j] = t;
+      saveProducts(); renderAcct();
+    }
     async function seedProducts() {
       const fresh = SEED_PRODUCTS.filter(x => !state.products.some(p => p.genre === x[0] && p.name === x[1]));
       if (!fresh.length) { notify('初期の商品はすべて登録済みです。'); return; }
@@ -2937,7 +2972,7 @@
         if (!state.prodGenres.includes(x[0])) state.prodGenres.splice(state.prodGenres.length - 1, 0, x[0]);
         state.products.push({ id: t + i, name: x[1], price: x[2], genre: x[0] });
       });
-      saveProdGenres(); saveProducts(); renderAcct();
+      saveProdGenres(); sortProducts(false);
       showToast('✅ 登録完了', fresh.length + '品を登録しました。');
     }
     function delProduct(id) { state.products = state.products.filter(p => p.id !== id); saveProducts(); renderAcct(); }
