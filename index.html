@@ -891,7 +891,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/04-a）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/04-b）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2366,7 +2366,7 @@
       const hoursNote = customHours(calSelected) ? `<p class="text-[11px] text-slate-700 mb-1">この日の営業時間：${esc(state.dayHours[calSelected].from)}〜${esc(state.dayHours[calSelected].to)}（最後の開始時刻）</p>` : '';
       h += `<div class="mt-3 bg-white border rounded-2xl p-3 shadow-sm"><div class="font-bold text-sm mb-1">${calSelected} のご予約${closedNow ? '（休業日）' : ''}</div><div class="flex flex-wrap gap-1.5 mb-2">${dctl}</div>${hoursNote}${newItems().filter(i => i.date === calSelected).map(i => newRowHtml(i, false)).join('')}<p class="text-[10px] text-gray-500 mb-2">ホットペッパー等で埋まった時間は「消し込み」を押すと、こちらの予約画面でも埋まります。</p><div class="space-y-1.5">` + times.map(t => {
         const rs = dayRes.filter(r => r.time === t);
-        if (rs.length) return rs.map(r => row(t, `<div class="min-w-0 flex-1 break-words cursor-pointer" onclick="openCheckout(${r.id})"><div class="font-bold">${esc(r.name)} 様 ${visitFor(r.id) ? '<span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-emerald-600 text-white">会計済</span> ' : ''}<span class="font-normal text-gray-500">(${esc(r.phone || '電話番号なし')})</span>${r.source ? ` <span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-200">${esc(r.source)}</span>` : ''}</div><div class="text-gray-600">${esc(r.menu)}${r.dur ? `（${r.dur}分）` : ''}</div>${r.note ? `<div class="text-amber-700">📝 ${esc(r.note)}</div>` : ''}</div>` + '<div class="flex flex-col gap-1.5 shrink-0">' + btn('bg-amber-500 text-slate-900', `openCheckout(${r.id})`, '会計') + btn('bg-red-100 text-red-600', `deleteReservation(${r.id})`, '削除') + '</div>', 'bg-amber-50 border-amber-200')).join('');
+        if (rs.length) return rs.map(r => row(t, `<div class="min-w-0 flex-1 break-words cursor-pointer" onclick="openCheckout(${r.id})"><div class="font-bold">${esc(r.name)} 様 ${visitFor(r.id) ? '<span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-emerald-600 text-white">会計済</span> ' : ''}<span class="font-normal text-gray-500">(${esc(r.phone || '電話番号なし')})</span>${r.source ? ` <span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-200">${esc(r.source)}</span>` : ''}</div><div class="text-gray-600">${esc(r.menu)}${r.dur ? `（${r.dur}分）` : ''}</div>${r.note ? `<div class="text-amber-700">📝 ${esc(r.note)}</div>` : ''}</div>` + '<div class="flex flex-col gap-1.5 shrink-0">' + btn('bg-amber-500 text-slate-900', `openCheckout(${r.id})`, '会計') + btn('bg-sky-100 text-sky-800', `openKarteFor(${r.id})`, 'カルテ') + btn('bg-red-100 text-red-600', `deleteReservation(${r.id})`, '削除') + '</div>', 'bg-amber-50 border-amber-200')).join('');
         const k = slotKey(calSelected, t), v = state.slots[k];
         if (v === 'BLOCK') { const rid = blockRid(calSelected, t), done = visitFor(rid); return row(t, `<div class="flex-1 min-w-0 break-words pt-1 text-slate-700 cursor-pointer" onclick="openBlockCheckout('${calSelected}','${t}')">🚫 消し込み済み ${done ? '<span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-emerald-600 text-white">会計済</span> ' : ''}${esc(state.blockMemos[k] || state.blocks[k] || '')}</div><div class="flex flex-col gap-1.5 shrink-0">` + btn('bg-amber-500 text-slate-900', `openBlockCheckout('${calSelected}','${t}')`, '会計') + btn('bg-gray-200 text-gray-700', `unblockSlot('${calSelected}','${t}')`, '解除') + '</div>', 'bg-slate-100 border-slate-300'); }
         if (v) return row(t, '<div class="flex-1 pt-1 text-gray-400">↑ ご予約の施術中</div>', 'bg-gray-50 text-gray-400');
@@ -2654,12 +2654,7 @@
         container.innerHTML = '<p class="text-xs text-gray-400">登録されたカルテはありません。</p>';
         return;
       }
-      container.innerHTML = state.kartes.map(k => `
-        <div class="p-3 border rounded-xl bg-gray-50 text-xs">
-          <div class="font-bold text-gray-800">${k.name} 様 (${k.phone})</div>
-          <p class="text-gray-600 mt-1">${k.memo}</p>
-        </div>
-      `).join('');
+      container.innerHTML = state.kartes.map((k, i) => `<div class="p-3 border rounded-xl bg-gray-50 text-xs flex gap-2 items-start"><div class="min-w-0 flex-1 break-words"><div class="font-bold text-gray-800">${esc(k.name)} 様 (${esc(k.phone)})</div><p class="text-gray-600 mt-1">${esc(k.memo)}</p>${k.logs && k.logs.length ? `<div class="text-gray-400 mt-1">施術記録 ${k.logs.length}件</div>` : ''}</div><button type="button" onclick="openKarteIdx(${i})" class="shrink-0 px-3 py-2 bg-sky-100 text-sky-800 font-bold rounded-lg cursor-pointer">開く</button></div>`).join('');
     }
 
     function saveCustomerKarte(e) {
@@ -2668,11 +2663,73 @@
       const phone = document.getElementById('karte-phone').value;
       const memo = document.getElementById('karte-memo').value;
 
-      state.kartes.push({ name, phone, memo });
+      if (karteIndex(name, phone) >= 0) { notify('このお客様のカルテはすでにあります。一覧の「開く」から編集してください。'); return; }
+      state.kartes.push({ name, phone, memo, logs: [] });
       cloud.set('rhp_kartes_nocoup', JSON.stringify(state.kartes));
       renderKartes();
       updateDashboard();
       showToast('保存完了', 'カルテを保存しました！');
+    }
+
+
+    // ---- 電子カルテ（予約からタップで開く・作成・施術記録）----
+    const phoneKey = p => String(p || '').replace(/\D/g, '');
+    const nameKey = n => String(n || '').replace(/[\s\u3000]/g, '');
+    function karteIndex(name, phone) {
+      const pk = phoneKey(phone);
+      let i = pk ? state.kartes.findIndex(k => phoneKey(k.phone) === pk) : -1;
+      if (i < 0 && nameKey(name)) i = state.kartes.findIndex(k => nameKey(k.name) === nameKey(name));
+      return i;
+    }
+    function visitsOf(name, phone) {
+      const pk = phoneKey(phone), nk = nameKey(name);
+      return (state.visits || []).filter(v => (pk && phoneKey(v.phone) === pk) || (nk && nameKey(v.name) === nk)).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    }
+    function saveKartes() { cloud.set('rhp_kartes_nocoup', JSON.stringify(state.kartes)); renderKartes(); updateDashboard(); }
+    function openKarteIdx(i) { const k = state.kartes[i]; if (k) openKarte(k.name, k.phone); }
+    function openKarteFor(resId) { const r = state.reservations.find(x => x.id === resId); if (r) openKarte(r.name, r.phone || ''); }
+    function openKarte(name, phone) {
+      const w = openSheet(''), box = w.firstElementChild;
+      const getK = () => state.kartes[karteIndex(name, phone)];
+      const draw = () => {
+        const k = getK(), vs = visitsOf(name, phone);
+        const head = `<div class="flex items-start justify-between gap-2"><div class="min-w-0 break-words"><div class="font-bold text-sm">${esc(name)} 様</div><div class="text-xs text-gray-500">${esc(phone || '電話番号なし')}</div></div><button type="button" class="kt-close shrink-0 px-3 py-2 bg-gray-200 text-gray-700 font-bold rounded-xl text-xs cursor-pointer">閉じる</button></div>`;
+        const sum = `<div class="text-xs text-gray-600 p-2 rounded-xl bg-gray-50 border">来店 <b>${vs.length}</b>回${vs.length ? '　最終来店 ' + esc(vs[0].date) : ''}</div>`;
+        let body;
+        if (!k) {
+          body = `<p class="text-xs text-gray-500">このお客様のカルテは、まだありません。</p><button type="button" class="kt-new w-full py-3 bg-amber-500 text-slate-900 font-bold rounded-xl text-sm cursor-pointer">カルテを作る</button>`;
+        } else {
+          const logs = (k.logs || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.id - a.id));
+          body = `<div class="text-xs font-bold text-gray-700">お客様メモ（髪質・好み・注意点など）</div>
+            <textarea class="kt-memo ${inputCls}" rows="3" maxlength="1000" placeholder="例：髪が細い。カラーは暗めが好み。">${esc(k.memo || '')}</textarea>
+            <button type="button" class="kt-memo-save w-full py-2.5 bg-slate-900 text-white font-bold rounded-xl text-xs cursor-pointer">メモを保存</button>
+            <div class="text-xs font-bold text-gray-700 pt-2 border-t">施術の記録を追加</div>
+            <input type="date" class="kt-date ${inputCls}" value="${ymd(new Date())}">
+            <input type="text" class="kt-menu ${inputCls}" maxlength="60" placeholder="メニュー　例：カラー＋カット">
+            <input type="text" class="kt-mix ${inputCls}" maxlength="120" placeholder="配合・薬剤　例：N-8:A-8 (1:1) 6%">
+            <textarea class="kt-note ${inputCls}" rows="2" maxlength="500" placeholder="メモ（仕上がり・次回の提案など）"></textarea>
+            <button type="button" class="kt-log-add w-full py-2.5 bg-amber-500 text-slate-900 font-bold rounded-xl text-xs cursor-pointer">＋ 記録を追加</button>
+            <div class="text-xs font-bold text-gray-700 pt-2 border-t">施術の記録（${logs.length}件）</div>
+            <div class="space-y-1.5">${logs.map(l => `<div class="text-xs p-2 border rounded-xl bg-white"><div class="flex justify-between gap-2"><span class="font-bold">${esc(l.date)}　${esc(l.menu || '')}</span><button type="button" data-id="${l.id}" class="kt-log-del shrink-0 text-red-500 cursor-pointer">削除</button></div>${l.mix ? `<div class="text-gray-700">🧪 ${esc(l.mix)}</div>` : ''}${l.note ? `<div class="text-gray-500 break-words">${esc(l.note)}</div>` : ''}</div>`).join('') || '<p class="text-xs text-gray-400">まだありません。</p>'}</div>`;
+        }
+        const past = vs.length ? `<div class="text-xs font-bold text-gray-700 pt-2 border-t">過去の会計（新しい順）</div><div class="space-y-1">${vs.slice(0, 10).map(v => `<div class="text-xs p-2 border rounded-xl bg-gray-50"><div class="flex justify-between"><span class="font-bold">${esc(v.date)}</span><span>${yen(v.total)}</span></div><div class="text-gray-500 break-words">${esc((v.items || []).map(x => x.n).join(' / '))}</div></div>`).join('')}</div>` : '';
+        box.innerHTML = head + sum + body + past;
+        const q = c => box.querySelector(c);
+        q('.kt-close').onclick = () => w.remove();
+        if (!k) { q('.kt-new').onclick = () => { state.kartes.push({ name, phone, memo: '', logs: [] }); saveKartes(); draw(); }; return; }
+        q('.kt-memo-save').onclick = () => { getK().memo = q('.kt-memo').value; saveKartes(); showToast('保存完了', 'お客様メモを保存しました！'); };
+        q('.kt-log-add').onclick = () => {
+          const date = q('.kt-date').value, menu = q('.kt-menu').value.trim(), mix = q('.kt-mix').value.trim(), note = q('.kt-note').value.trim();
+          if (!date || !(menu || mix || note)) { notify('日付と、メニュー・配合・メモのどれか1つを入れてください。'); return; }
+          const kk = getK(); kk.logs = (kk.logs || []).concat([{ id: Date.now(), date, menu, mix, note }]);
+          saveKartes(); draw(); showToast('保存完了', '施術の記録を追加しました！');
+        };
+        box.querySelectorAll('.kt-log-del').forEach(b => { b.onclick = async () => {
+          if (!(await askDialog({ title: 'この記録を削除しますか？', ok: '削除する' }))) return;
+          const kk = getK(); kk.logs = (kk.logs || []).filter(l => String(l.id) !== b.dataset.id); saveKartes(); draw();
+        }; });
+      };
+      draw();
     }
 
     async function searchCustomerBooking(e) {
