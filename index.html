@@ -853,6 +853,18 @@
           <div id="cl-list" class="space-y-2 text-xs max-h-96 overflow-y-auto"></div>
         </div>
 
+        <!-- バックアップ -->
+        <div class="bg-white rounded-3xl p-5 shadow-sm border">
+          <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fa-solid fa-floppy-disk text-amber-600"></i> バックアップ（データの控え）</h3>
+          <p class="text-xs text-gray-500 mb-3">予約・カルテ・会計・商品・設定などを、1つのファイルにして保存します。月に1回ほど押して、ファイルをGoogleドライブなどに残しておくと安心です。個人情報が入っているので、人に渡さないでください。</p>
+          <div class="space-y-2">
+            <button type="button" id="bk-btn-a" onclick="runBackup(false)" class="w-full py-2.5 bg-slate-800 text-white font-bold rounded-xl text-xs cursor-pointer">バックアップを保存（写真なし）</button>
+            <button type="button" id="bk-btn-b" onclick="runBackup(true)" class="w-full py-2.5 bg-white text-slate-800 font-bold rounded-xl text-xs cursor-pointer border border-slate-800">バックアップを保存（写真つき・大きめ）</button>
+          </div>
+          <p id="bk-status" class="text-xs text-gray-500 mt-3"></p>
+          <p class="text-[10px] text-gray-400 mt-1">最後に保存した日時は、このスマホ（パソコン）に記録されます。</p>
+        </div>
+
         <!-- 店舗からのお知らせ設定 -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
@@ -891,7 +903,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/04-c）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/05-a）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2211,6 +2223,39 @@
       });
     }
     const errText = e => String((e && (e.code || e.message)) || e);
+    async function runBackup(withPhotos) {
+      if (!cloud.isAdmin()) { notify('管理者ログインが必要です。'); return; }
+      const ok = await askDialog({ title: 'バックアップ', message: withPhotos ? '写真もふくめて保存します。ファイルが大きくなり、少し時間がかかります。よろしいですか？' : '写真をのぞいて保存します。よろしいですか？', ok: '保存する' });
+      if (!ok) return;
+      const st = document.getElementById('bk-status');
+      const ba = document.getElementById('bk-btn-a'), bb = document.getElementById('bk-btn-b');
+      ba.disabled = true; bb.disabled = true;
+      const label = { admin: 'お客様データ・会計・カルテ', appdata: '設定', reservations: '予約', bmemo: '消し込みメモ', hpres: 'ホットペッパー予約', newlog: '新着', cpages: 'お客様ページ', kphotos: '写真' };
+      try {
+        const r = await cloud.backupAll(withPhotos, n => { st.textContent = '読み込み中… ' + (label[n] || n); });
+        const now = new Date();
+        const p2 = v => String(v).padStart(2, '0');
+        const stamp = now.getFullYear() + p2(now.getMonth() + 1) + p2(now.getDate()) + '-' + p2(now.getHours()) + p2(now.getMinutes());
+        const payload = { app: 'rhphairdesign', format: 1, createdAt: now.toISOString(), withPhotos: !!withPhotos, counts: r.counts, data: r.out };
+        const json = JSON.stringify(payload);
+        const blob = new Blob([json], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = 'rhp-backup-' + stamp + (withPhotos ? '-photos' : '') + '.json';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        const mb = (json.length / 1048576).toFixed(1);
+        const text = Object.keys(r.counts).map(k => (label[k] || k) + ' ' + r.counts[k] + '件').join('、');
+        st.textContent = '保存しました（約' + mb + 'MB）　' + text;
+        try { localStorage.setItem('rhp_last_backup', now.toISOString()); } catch (e) {}
+      } catch (err) {
+        console.error(err);
+        st.textContent = '';
+        notify('バックアップできませんでした。\n（' + errText(err) + '）');
+      } finally {
+        ba.disabled = false; bb.disabled = false;
+      }
+    }
     function notify(msg) { return askDialog({ title: 'お知らせ', message: String(msg), single: true, ok: 'OK' }); }
     function isClosedDay(s) {
       if (state.customHolidays.includes(s)) return true;
@@ -3230,6 +3275,21 @@
     cloud.photoList = async kk => { const snap = await getDocs(query(col('kphotos'), where('kk', '==', kk))); const out = []; snap.forEach(d => out.push({ id: d.id, ...d.data() })); return out.sort((a, b) => b.createdAt - a.createdAt); };
     cloud.photoDel = id => deleteDoc(doc(col('kphotos'), id));
     cloud.save = (key, val) => setDoc(doc(col(adminKeys.includes(key) ? 'admin' : 'appdata'), key), { value: val, updatedAt: Date.now() });
+
+    cloud.backupAll = async (withPhotos, onStep) => {
+      const names = ['admin', 'appdata', 'reservations', 'bmemo', 'hpres', 'newlog', 'cpages'];
+      if (withPhotos) names.push('kphotos');
+      const out = {};
+      const counts = {};
+      for (const n of names) {
+        if (onStep) onStep(n);
+        const snap = await getDocs(col(n));
+        out[n] = {};
+        snap.forEach(d => { out[n][d.id] = d.data(); });
+        counts[n] = snap.size;
+      }
+      return { out, counts };
+    };
 
     cloud.login = pw => signInWithEmailAndPassword(auth, ADMIN_EMAIL, pw);
     cloud.isAdmin = () => !!auth.currentUser && auth.currentUser.email === ADMIN_EMAIL;
