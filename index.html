@@ -912,7 +912,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/05-b）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/05-c）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -928,13 +928,7 @@
             <div class="p-3 border rounded-xl bg-amber-50 space-y-2">
               <label class="flex items-center gap-2 font-bold text-gray-700"><input type="checkbox" id="set-weekly" class="w-4 h-4"> 曜日ごとの営業時間ルールを使う</label>
               <p class="text-gray-600">月〜木 9:30-20:00（最終：カット等19:00／3時間メニュー18:30／ストレート15:30）、金 9:30-21:00（最終は各1時間遅く）、土日 9:00-19:00（最終は各1時間早く）。オンのあいだは、下の「閉店時刻」より、こちらが優先されます。メニューに「最終予約時刻」を入れたものは、平日の時刻として扱い、金は+1時間、土日は-1時間します。</p>
-              <div class="font-bold text-gray-700">定休日を期間でまとめて反映</div>
-              <div class="grid grid-cols-2 gap-2">
-                <div><label class="block text-gray-600 mb-1">いつから</label><input type="date" id="shift-from" value="2027-03-01" class="w-full p-2.5 border rounded-xl bg-white"></div>
-                <div><label class="block text-gray-600 mb-1">いつまで</label><input type="date" id="shift-to" value="2027-05-31" class="w-full p-2.5 border rounded-xl bg-white"></div>
-              </div>
-              <button type="button" onclick="applyShiftHolidays()" class="w-full py-2 bg-slate-800 text-white font-bold rounded-xl cursor-pointer">この期間に定休日を反映</button>
-              <p class="text-gray-500">毎週月曜と、第2・第3火曜を休みにします。それ以外の火曜は営業日として開けます。期間内の月曜・火曜の、いまの休み・営業時間の設定は上書きされます（年末年始などほかの曜日の休みは変えません）。</p>
+              <p class="text-gray-500">定休日（毎週月曜＋第2・第3火曜）の期間反映は、カレンダーの「休日設定」の中に移しました。</p>
             </div>
             <div class="p-3 border rounded-xl bg-gray-50 space-y-2">
               <label class="flex items-center gap-2 font-bold text-gray-700"><input type="checkbox" id="set-laston" class="w-4 h-4"> 閉店時刻と「メニューごとの最終予約時刻」を使う</label>
@@ -955,22 +949,6 @@
             </div>
             <button type="submit" class="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl shadow cursor-pointer">受付ルールを保存</button>
           </form>
-        </div>
-
-        <!-- 臨時休業日・定休日の設定 -->
-        <div class="bg-white rounded-3xl p-5 shadow-sm border">
-          <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-calendar-minus text-amber-600"></i> 臨時休業日・休業日の管理
-          </h3>
-          <div class="space-y-3 text-xs">
-            <div class="flex gap-2">
-              <input type="date" id="custom-holiday-input" class="p-2.5 border rounded-xl bg-gray-50 text-xs flex-1">
-              <button type="button" onclick="addCustomHoliday()" class="px-4 py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl shadow cursor-pointer">
-                ＋ 休業日を追加
-              </button>
-            </div>
-            <div id="custom-holiday-list" class="flex flex-wrap gap-2 pt-2"></div>
-          </div>
         </div>
 
         <!-- メニュー項目の編集 -->
@@ -2266,6 +2244,12 @@
       }
     }
     function notify(msg) { return askDialog({ title: 'お知らせ', message: String(msg), single: true, ok: 'OK' }); }
+    function isClosedDayIn(s, hol, dh) {
+      if (hol.includes(s)) return true;
+      if (dh[s]) return false;
+      const dow = new Date(s + 'T00:00:00').getDay();
+      return dow === 1 || dow === 2;
+    }
     function isClosedDay(s) {
       if (state.customHolidays.includes(s)) return true;
       if (state.dayHours[s]) return false;
@@ -2318,9 +2302,68 @@
     }
     function resetDay(s) { delete state.dayHours[s]; if (weeklyOn() && isClosedDay(s) && !state.customHolidays.includes(s)) state.dayHours[s] = { std: true }; saveDayRules(s + ' の営業時間を通常に戻しました。'); }
 
-    // 定休日の期間反映：毎週月曜と第2・第3火曜を休み、それ以外の火曜は営業日
+    // ---- 管理画面カレンダーのモード（予約・消し込み／休日設定／時間設定）----
+    let calMode = 'res', holDraft = null, timeEdit = null, timeEditFrom = '', timeEditTo = '', timeEditDays = [];
+    let holShiftFrom = '2027-03-01', holShiftTo = '2027-05-31';
+    const normDay = (h, dh) => { const o = {}; Object.keys(dh).sort().forEach(k => { o[k] = dh[k]; }); return JSON.stringify([[...h].sort(), o]); };
+    function holDirty() { return !!holDraft && normDay(holDraft.holidays, holDraft.dayHours) !== normDay(state.customHolidays, state.dayHours); }
+    function holChanges() {
+      const out = { toClosed: [], toOpen: [] };
+      if (!holDraft) return out;
+      const set = new Set([...state.customHolidays, ...holDraft.holidays, ...Object.keys(state.dayHours), ...Object.keys(holDraft.dayHours)]);
+      [...set].sort().forEach(s => {
+        const before = isClosedDay(s), after = isClosedDayIn(s, holDraft.holidays, holDraft.dayHours);
+        if (before !== after) (after ? out.toClosed : out.toOpen).push(s);
+      });
+      return out;
+    }
+    async function setCalMode(mode) {
+      if (mode === calMode && !timeEdit) return;
+      if (calMode === 'hol' && holDirty() && mode !== 'hol') {
+        if (!(await askDialog({ title: '保存していない変更があります', message: '「確定して保存」を押していない休日の変更は、保存されません。変更を捨てて切り替えますか？', ok: '捨てて切り替える', cancel: '戻る' }))) return;
+      }
+      calMode = mode; timeEdit = null; timeEditDays = [];
+      holDraft = mode === 'hol' ? { holidays: state.customHolidays.slice(), dayHours: JSON.parse(JSON.stringify(state.dayHours)) } : null;
+      renderAdminCalendar();
+    }
+    function selectCalDay(s) {
+      if (calMode === 'hol') { toggleHolDay(s); return; }
+      if (calMode === 'time') { openTimeEdit(s); return; }
+      calSelected = s; renderAdminCalendar();
+    }
+    function toggleHolDay(s) {
+      if (!holDraft) return;
+      if (isClosedDayIn(s, holDraft.holidays, holDraft.dayHours)) {
+        holDraft.holidays = holDraft.holidays.filter(x => x !== s);
+        if (isClosedDayIn(s, holDraft.holidays, holDraft.dayHours)) holDraft.dayHours[s] = weeklyOn() ? { std: true } : { from: timeSlots[0], to: timeSlots[timeSlots.length - 1] };
+      } else {
+        if (!holDraft.holidays.includes(s)) holDraft.holidays.push(s);
+        delete holDraft.dayHours[s];
+      }
+      renderAdminCalendar();
+    }
+    async function cancelHol() {
+      if (holDirty() && !(await askDialog({ title: '変更を捨てますか？', message: '「確定して保存」を押していない変更は、保存されません。', ok: '捨てる', cancel: '戻る' }))) return;
+      calMode = 'res'; holDraft = null; renderAdminCalendar();
+    }
+    async function confirmHol() {
+      if (!holDirty()) return;
+      const c = holChanges();
+      const busy = c.toClosed.filter(s => state.reservations.some(r => r.date === s));
+      let msg = '休みにする日：' + c.toClosed.length + '日\n営業日にする日：' + c.toOpen.length + '日';
+      if (busy.length) msg += '\n\n※ すでにご予約がある日が ' + busy.length + '日 あります（' + busy.slice(0, 5).join('、') + (busy.length > 5 ? ' ほか' : '') + '）。休みにしても、ご予約は消えません。';
+      msg += '\n\n保存すると、お客様の予約画面にもすぐ反映されます。';
+      if (!(await askDialog({ title: '休日の変更を保存しますか？', message: msg, ok: '確定して保存', cancel: '戻る' }))) return;
+      state.customHolidays = holDraft.holidays.slice();
+      state.dayHours = JSON.parse(JSON.stringify(holDraft.dayHours));
+      calMode = 'res'; holDraft = null;
+      saveDayRules('休日の変更を保存しました（休み ' + c.toClosed.length + '日・営業日 ' + c.toOpen.length + '日）。');
+      renderAdminCalendar();
+    }
+    // 定休日の期間反映：毎週月曜と第2・第3火曜を休み、それ以外の火曜は営業日（下書きに反映。確定するまで保存しない）
     async function applyShiftHolidays() {
-      const f = document.getElementById('shift-from').value, t = document.getElementById('shift-to').value;
+      if (!holDraft) return;
+      const f = holShiftFrom, t = holShiftTo;
       if (!f || !t || f > t) { await askDialog({ title: '期間を確認してください', message: '「いつから」と「いつまで」を、正しい順番で入れてください。', ok: 'OK', single: true }); return; }
       const closed = [], open = [];
       const d = new Date(f + 'T00:00:00'), end = new Date(t + 'T00:00:00');
@@ -2330,13 +2373,48 @@
         else if (w === 2) { const n = Math.ceil(d.getDate() / 7); if (n === 2 || n === 3) closed.push(s); else open.push(s); }
       }
       if (!closed.length && !open.length) { await askDialog({ title: '対象の日がありません', message: 'この期間に月曜・火曜が含まれていません。', ok: 'OK', single: true }); return; }
-      if (!(await askDialog({ title: '定休日を反映', message: f + ' 〜 ' + t + ' の休み（' + closed.length + '日）と、火曜の営業日（' + open.length + '日）を反映します。この日付の、いまの休み・営業時間の設定は上書きされます。よろしいですか？', ok: '反映する' }))) return;
-      closed.forEach(x => { if (!state.customHolidays.includes(x)) state.customHolidays.push(x); delete state.dayHours[x]; });
-      open.forEach(x => { state.customHolidays = state.customHolidays.filter(y => y !== x); state.dayHours[x] = { std: true }; });
-      saveDayRules(f + ' 〜 ' + t + ' の定休日を反映しました。');
+      closed.forEach(x => { if (!holDraft.holidays.includes(x)) holDraft.holidays.push(x); delete holDraft.dayHours[x]; });
+      open.forEach(x => { holDraft.holidays = holDraft.holidays.filter(y => y !== x); holDraft.dayHours[x] = { std: true }; });
+      calMonth = new Date(+f.slice(0, 4), +f.slice(5, 7) - 1, 1);
+      renderAdminCalendar();
+      showToast('📅 反映しました', '休み ' + closed.length + '日・火曜の営業日 ' + open.length + '日。まだ保存されていません。「確定して保存」を押してください。');
+    }
+    // ---- 時間設定：日付をタップすると専用の画面に切り替わる ----
+    function openTimeEdit(s) {
+      const dt = dayTimes(s), o = customHours(s);
+      timeEdit = s; timeEditDays = [];
+      timeEditFrom = o ? o.from : (dt[0] || '09:30');
+      timeEditTo = o ? o.to : (dt[dt.length - 1] || '19:00');
+      renderAdminCalendar();
+    }
+    function closeTimeEdit() { timeEdit = null; timeEditDays = []; renderAdminCalendar(); }
+    function addTimeDay() {
+      const v = (document.getElementById('time-add-date') || {}).value;
+      if (!v) return;
+      if (v !== timeEdit && !timeEditDays.includes(v)) timeEditDays.push(v);
+      renderAdminCalendar();
+    }
+    function removeTimeDay(v) { timeEditDays = timeEditDays.filter(x => x !== v); renderAdminCalendar(); }
+    function confirmTimeEdit() {
+      if (!timeEdit) return;
+      if (timeEditFrom > timeEditTo) { notify('最初の時刻は、最後の開始時刻より前にしてください。'); return; }
+      const days = [timeEdit, ...timeEditDays];
+      days.forEach(x => {
+        state.dayHours[x] = { from: timeEditFrom, to: timeEditTo };
+        state.customHolidays = state.customHolidays.filter(y => y !== x);
+      });
+      const msg = (days.length > 1 ? days.length + '日分の' : timeEdit + ' の') + '営業時間を ' + timeEditFrom + '〜' + timeEditTo + ' にしました。';
+      timeEdit = null; timeEditDays = [];
+      saveDayRules(msg);
+      renderAdminCalendar();
+    }
+    function resetTimeEdit() {
+      const s = timeEdit;
+      timeEdit = null; timeEditDays = [];
+      resetDay(s);
+      renderAdminCalendar();
     }
     function changeCalMonth(n) { calMonth = new Date(calMonth.getFullYear(), calMonth.getMonth() + n, 1); renderAdminCalendar(); }
-    function selectCalDay(s) { calSelected = s; renderAdminCalendar(); }
 
     // ---- 新着（ホットペッパー予約・キャンセル、Web予約）----
     const NEW_START = 1795875262000;
@@ -2374,24 +2452,77 @@
       if (!items.length) { el.innerHTML = ''; return; }
       el.innerHTML = `<div class="bg-white border-2 border-amber-400 rounded-2xl p-3 shadow-sm"><div class="flex items-center justify-between mb-2"><div class="font-bold text-sm">🔔 新着 <span class="px-2 py-0.5 rounded-full bg-red-500 text-white text-xs">${items.length}</span></div><button type="button" onclick="ackNewItems(null)" class="px-3 py-1.5 bg-gray-200 text-gray-700 text-xs font-bold rounded-lg cursor-pointer">すべて確認</button></div><div class="space-y-1.5" style="max-height:260px;overflow-y:auto">${items.map(i => newRowHtml(i, true)).join('')}</div></div>`;
     }
-    function jumpNew(d) { const p = d.split('-'); calMonth = new Date(+p[0], +p[1] - 1, 1); calSelected = d; renderAdminCalendar(); }
+    function jumpNew(d) { if (calMode === 'time') { calMode = 'res'; timeEdit = null; } else if (calMode === 'hol' && !holDirty()) { calMode = 'res'; holDraft = null; } const p = d.split('-'); calMonth = new Date(+p[0], +p[1] - 1, 1); calSelected = d; renderAdminCalendar(); }
     async function ackNewItems(ids) {
       const items = newItems(), pick = ids ? items.filter(i => ids.indexOf(i.id) >= 0) : items.filter(i => String(i.kind).indexOf('close_') !== 0);
       if (!pick.length) return;
       try { await cloud.ackNew(pick.map(i => ({ id: i.id, kind: i.kind }))); }
       catch (err) { console.error(err); notify('確認の記録ができませんでした。\n（' + errText(err) + '）'); }
     }
+    function renderHolPanel() {
+      const c = holChanges(), n = c.toClosed.length + c.toOpen.length, dirty = holDirty();
+      return `<div class="mt-3 rounded-2xl border border-red-200 bg-red-50 p-3 text-xs space-y-2">
+        <div class="font-bold text-red-700 text-sm">休日設定中</div>
+        <p class="text-gray-700">日付をタップすると「休み（赤）」と「営業日」が切り替わります。「確定して保存」を押すまで、お客様の予約画面には反映されません。</p>
+        ${dirty ? `<p class="font-bold text-amber-700">変更：休みにする ${c.toClosed.length}日／営業日にする ${c.toOpen.length}日</p>` : '<p class="text-gray-500">まだ変更はありません。</p>'}
+        <div class="flex gap-2">
+          <button type="button" onclick="confirmHol()" ${dirty ? '' : 'disabled'} class="flex-1 py-3 font-bold rounded-xl ${dirty ? 'bg-red-600 text-white cursor-pointer' : 'bg-gray-200 text-gray-400'}">確定して保存${dirty ? '（' + n + '日）' : ''}</button>
+          <button type="button" onclick="cancelHol()" class="px-4 py-3 font-bold rounded-xl bg-white border text-gray-700 cursor-pointer">やめる</button>
+        </div>
+      </div>
+      <div class="mt-3 bg-white border rounded-2xl p-3 text-xs space-y-2">
+        <div class="font-bold text-gray-700">定休日を期間でまとめて設定</div>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block text-gray-600 mb-1">いつから</label><input type="date" value="${esc(holShiftFrom)}" oninput="holShiftFrom=this.value" class="w-full p-2.5 border rounded-xl bg-white"></div>
+          <div><label class="block text-gray-600 mb-1">いつまで</label><input type="date" value="${esc(holShiftTo)}" oninput="holShiftTo=this.value" class="w-full p-2.5 border rounded-xl bg-white"></div>
+        </div>
+        <button type="button" onclick="applyShiftHolidays()" class="w-full py-2.5 bg-slate-800 text-white font-bold rounded-xl cursor-pointer">この期間に定休日を反映（まだ保存しません）</button>
+        <p class="text-gray-500">毎週月曜と、第2・第3火曜を休みにします。それ以外の火曜は営業日として開けます。期間内の月曜・火曜のいまの設定は上書きされます（年末年始などほかの曜日の休みは変えません）。反映したあと、上の「確定して保存」を押すと保存されます。</p>
+      </div>`;
+    }
+    function renderTimeEditScreen() {
+      const s = timeEdit, w = ['日', '月', '火', '水', '木', '金', '土'][new Date(s + 'T00:00:00').getDay()];
+      const g = grid30();
+      const opt = v => g.map(t => `<option value="${t}" ${t === v ? 'selected' : ''}>${t}</option>`).join('');
+      let cnt = 0; for (let m = slotMin(timeEditFrom); m <= slotMin(timeEditTo); m += 30) cnt++;
+      const bad = timeEditFrom > timeEditTo;
+      const closedNow = isClosedDay(s), o = customHours(s);
+      const status = closedNow ? '休みの日です。時間を設定すると営業日になります。' : (o ? 'いまの設定：' + o.from + '〜' + o.to + '（個別に変更済み）' : 'いまは通常の営業時間です。');
+      return `<div class="bg-white border rounded-2xl p-4 shadow-sm space-y-3 text-xs">
+        <button type="button" onclick="closeTimeEdit()" class="px-3 py-2 bg-gray-100 text-gray-700 font-bold rounded-xl cursor-pointer">‹ カレンダーに戻る</button>
+        <div class="font-bold text-sm text-sky-700">${esc(s)}（${w}）の営業時間</div>
+        <p class="text-gray-600">${esc(status)}</p>
+        <div class="grid grid-cols-2 gap-2">
+          <div><label class="block font-bold text-gray-700 mb-1">最初の時刻</label><select onchange="timeEditFrom=this.value;renderAdminCalendar()" class="w-full p-3 border rounded-xl bg-gray-50 text-sm">${opt(timeEditFrom)}</select></div>
+          <div><label class="block font-bold text-gray-700 mb-1">最後の開始時刻</label><select onchange="timeEditTo=this.value;renderAdminCalendar()" class="w-full p-3 border rounded-xl bg-gray-50 text-sm">${opt(timeEditTo)}</select></div>
+        </div>
+        <p class="${bad ? 'text-red-600 font-bold' : 'text-gray-500'}">${bad ? '最初の時刻は、最後の開始時刻より前にしてください。' : '30分おきに ' + cnt + ' 枠できます。「最後の開始時刻」から始まる予約まで受け付けます。'}</p>
+        <div class="p-3 border rounded-xl bg-gray-50 space-y-2">
+          <div class="font-bold text-gray-700">同じ時間にしたい日がほかにもあれば追加</div>
+          <div class="flex gap-2"><input type="date" id="time-add-date" class="p-2.5 border rounded-xl bg-white flex-1 text-xs"><button type="button" onclick="addTimeDay()" class="px-3 py-2 bg-sky-600 text-white font-bold rounded-xl cursor-pointer">＋ 追加</button></div>
+          ${timeEditDays.length ? '<div class="flex flex-wrap gap-2">' + timeEditDays.slice().sort().map(d => `<span class="px-2 py-1 bg-white border rounded-full">${esc(d)} <button type="button" onclick="removeTimeDay('${d}')" class="text-red-400 ml-1 cursor-pointer">✕</button></span>`).join('') + '</div><p class="text-gray-500">休みの日が入っていると、営業日になります。</p>' : ''}
+        </div>
+        <div class="flex flex-col gap-2">
+          <button type="button" onclick="confirmTimeEdit()" ${bad ? 'disabled' : ''} class="w-full py-3 font-bold rounded-xl ${bad ? 'bg-gray-200 text-gray-400' : 'bg-sky-600 text-white cursor-pointer'}">確定して戻る${timeEditDays.length ? '（' + (timeEditDays.length + 1) + '日分）' : ''}</button>
+          ${o ? '<button type="button" onclick="resetTimeEdit()" class="w-full py-2.5 bg-gray-200 text-gray-700 font-bold rounded-xl cursor-pointer">この日を通常の営業時間に戻す</button>' : ''}
+          <button type="button" onclick="closeTimeEdit()" class="w-full py-2.5 bg-white border text-gray-700 font-bold rounded-xl cursor-pointer">やめる</button>
+        </div>
+      </div>`;
+    }
     function renderAdminCalendar() {
       const el = document.getElementById('admin-calendar');
       if (!el) return;
       renderNewBox();
+      if (calMode === 'time' && timeEdit) { el.innerHTML = renderTimeEditScreen(); return; }
       const newCnt = {}; newItems().forEach(i => { newCnt[i.date] = (newCnt[i.date] || 0) + 1; });
       const y = calMonth.getFullYear(), m = calMonth.getMonth();
       const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
       const todayS = ymd(new Date());
       const cnt = {};
       state.reservations.forEach(r => { cnt[r.date] = (cnt[r.date] || 0) + 1; });
-      let h = `<div class="bg-white border rounded-2xl p-3 shadow-sm">
+      const modeBar = `<div class="grid grid-cols-3 gap-1.5 mb-3">${[['res', '予約・消し込み'], ['hol', '休日設定'], ['time', '時間設定']].map(([k, l]) => `<button type="button" onclick="setCalMode('${k}')" class="py-2.5 rounded-xl text-xs font-bold cursor-pointer ${calMode === k ? (k === 'hol' ? 'bg-red-600 text-white' : k === 'time' ? 'bg-sky-600 text-white' : 'bg-slate-800 text-white') : 'bg-gray-100 text-gray-600'}">${l}</button>`).join('')}</div>`;
+      const modeNote = calMode === 'time' ? '<div class="mb-3 p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-xs text-sky-800 font-bold">時間設定：営業時間を変えたい日をタップしてください。</div>' : '';
+      let h = modeBar + modeNote + `<div class="bg-white border rounded-2xl p-3 shadow-sm">
         <div class="flex items-center justify-between mb-2">
           <button type="button" onclick="changeCalMonth(-1)" class="w-10 h-10 rounded-xl bg-gray-100 font-bold cursor-pointer">‹</button>
           <div class="font-bold text-sm">${y}年${m + 1}月</div>
@@ -2402,23 +2533,24 @@
       for (let i = 0; i < first; i++) h += '<div></div>';
       for (let d = 1; d <= days; d++) {
         const dt = new Date(y, m, d), s = ymd(dt), dow = dt.getDay();
-        const closed = isClosedDay(s);
+        const saved = isClosedDay(s);
+        const closed = calMode === 'hol' && holDraft ? isClosedDayIn(s, holDraft.holidays, holDraft.dayHours) : saved;
+        const changed = calMode === 'hol' && holDraft && closed !== saved;
         const n = cnt[s] || 0;
-        const cls = s === calSelected ? 'bg-amber-400 border-amber-500 text-slate-900' : (closed ? 'bg-gray-100 text-gray-400' : 'bg-white');
-        h += `<button type="button" onclick="selectCalDay('${s}')" class="relative h-12 border rounded-xl text-xs font-bold flex flex-col items-center justify-center cursor-pointer ${cls} ${s === todayS ? 'ring-2 ring-slate-900' : ''}">${newCnt[s] ? `<span class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] leading-4">${newCnt[s]}</span>` : ''}<span>${d}</span>${n ? `<span class="mt-0.5 px-1.5 rounded-full bg-emerald-600 text-white text-[10px] leading-4">${n}件</span>` : (closed ? '<span class="text-[9px]">休</span>' : '')}</button>`;
+        const cls = closed ? 'bg-red-100 border-red-300 text-red-600' : (calMode === 'res' && s === calSelected ? 'bg-amber-400 border-amber-500 text-slate-900' : 'bg-white');
+        h += `<button type="button" onclick="selectCalDay('${s}')" class="relative h-12 border rounded-xl text-xs font-bold flex flex-col items-center justify-center cursor-pointer ${cls} ${s === todayS ? 'ring-2 ring-slate-900' : ''} ${changed ? 'ring-2 ring-offset-1 ring-amber-500' : ''}">${customHours(s) ? '<span class="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-sky-500"></span>' : ''}${newCnt[s] ? `<span class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] leading-4">${newCnt[s]}</span>` : ''}<span>${d}</span>${closed ? `<span class="text-[9px]">${changed ? '休（変更）' : '休'}${n ? ' ' + n + '件' : ''}</span>` : (n ? `<span class="mt-0.5 px-1.5 rounded-full bg-emerald-600 text-white text-[10px] leading-4">${n}件</span>` : (changed ? '<span class="text-[9px] text-amber-600">変更</span>' : ''))}</button>`;
       }
-      h += '</div></div>';
+      h += '</div><div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-500"><span><span class="inline-block w-3 h-3 rounded bg-red-100 border border-red-300 align-middle"></span> 休み</span><span><span class="inline-block w-1.5 h-1.5 rounded-full bg-sky-500 align-middle"></span> 営業時間を変えた日</span></div></div>';
+      if (calMode === 'hol') { el.innerHTML = h + renderHolPanel(); return; }
+      if (calMode === 'time') { el.innerHTML = h; return; }
       const dayRes = state.reservations.filter(r => r.date === calSelected);
       const closedNow = isClosedDay(calSelected);
       const blockTimes = Object.keys(state.slots).filter(k => k.indexOf(calSelected + '_') === 0 && state.slots[k] === 'BLOCK').map(k => { const x = k.split('_')[1]; return x.slice(0, 2) + ':' + x.slice(2); });
       const times = [...new Set([...(closedNow ? [] : dayTimes(calSelected)), ...dayRes.map(r => r.time), ...blockTimes])].sort();
       const row = (t, inner, cls) => `<div class="flex gap-2 items-start text-xs p-2.5 rounded-xl border ${cls}"><div class="font-bold w-12 shrink-0 pt-1">${esc(t)}</div>${inner}</div>`;
       const btn = (cls, onclick, label) => `<button type="button" onclick="${onclick}" class="shrink-0 px-2.5 py-1.5 font-bold rounded-lg cursor-pointer ${cls}">${label}</button>`;
-      const dctl = closedNow
-        ? btn('bg-emerald-600 text-white', `openDay('${calSelected}')`, '営業日にする')
-        : btn('bg-red-100 text-red-600', `closeDay('${calSelected}')`, '休みにする') + btn('bg-slate-800 text-white', `setDayHours('${calSelected}')`, '営業時間を変更') + (customHours(calSelected) ? btn('bg-gray-200 text-gray-700', `resetDay('${calSelected}')`, '通常に戻す') : '');
       const hoursNote = customHours(calSelected) ? `<p class="text-[11px] text-slate-700 mb-1">この日の営業時間：${esc(state.dayHours[calSelected].from)}〜${esc(state.dayHours[calSelected].to)}（最後の開始時刻）</p>` : '';
-      h += `<div class="mt-3 bg-white border rounded-2xl p-3 shadow-sm"><div class="font-bold text-sm mb-1">${calSelected} のご予約${closedNow ? '（休業日）' : ''}</div><div class="flex flex-wrap gap-1.5 mb-2">${dctl}</div>${hoursNote}${newItems().filter(i => i.date === calSelected).map(i => newRowHtml(i, false)).join('')}<p class="text-[10px] text-gray-500 mb-2">ホットペッパー等で埋まった時間は「消し込み」を押すと、こちらの予約画面でも埋まります。</p><div class="space-y-1.5">` + times.map(t => {
+      h += `<div class="mt-3 bg-white border rounded-2xl p-3 shadow-sm"><div class="font-bold text-sm mb-1">${calSelected} のご予約${closedNow ? '（休業日）' : ''}</div><p class="text-[10px] text-gray-400 mb-1">休みや営業時間を変えるときは、上の「休日設定」「時間設定」を使います。</p>${hoursNote}${newItems().filter(i => i.date === calSelected).map(i => newRowHtml(i, false)).join('')}<p class="text-[10px] text-gray-500 mb-2">ホットペッパー等で埋まった時間は「消し込み」を押すと、こちらの予約画面でも埋まります。</p><div class="space-y-1.5">` + times.map(t => {
         const rs = dayRes.filter(r => r.time === t);
         if (rs.length) return rs.map(r => row(t, `<div class="min-w-0 flex-1 break-words cursor-pointer" onclick="openCheckout(${r.id})"><div class="font-bold">${esc(r.name)} 様 ${visitFor(r.id) ? '<span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-emerald-600 text-white">会計済</span> ' : ''}<span class="font-normal text-gray-500">(${esc(r.phone || '電話番号なし')})</span>${r.source ? ` <span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-200">${esc(r.source)}</span>` : ''}</div><div class="text-gray-600">${esc(r.menu)}${r.dur ? `（${r.dur}分）` : ''}</div>${r.note ? `<div class="text-amber-700">📝 ${esc(r.note)}</div>` : ''}</div>` + '<div class="flex flex-col gap-1.5 shrink-0">' + btn('bg-amber-500 text-slate-900', `openCheckout(${r.id})`, '会計') + btn('bg-sky-100 text-sky-800', `openKarteFor(${r.id})`, 'カルテ') + btn('bg-red-100 text-red-600', `deleteReservation(${r.id})`, '削除') + '</div>', 'bg-amber-50 border-amber-200')).join('');
         const k = slotKey(calSelected, t), v = state.slots[k];
@@ -2679,6 +2811,7 @@
 
     function renderCustomHolidays() {
       const container = document.getElementById('custom-holiday-list');
+      if (!container) return;
       container.innerHTML = state.customHolidays.map(h => `
         <span class="inline-flex items-center gap-1 px-3 py-1 bg-red-50 text-red-600 border border-red-200 rounded-xl font-bold">
           ${h} <button type="button" onclick="removeCustomHoliday('${h}')" class="text-red-400 hover:text-red-700 ml-1">✕</button>
