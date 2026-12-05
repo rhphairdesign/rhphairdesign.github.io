@@ -891,7 +891,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/04-b）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/04-c）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2688,9 +2688,61 @@
     function saveKartes() { cloud.set('rhp_kartes_nocoup', JSON.stringify(state.kartes)); renderKartes(); updateDashboard(); }
     function openKarteIdx(i) { const k = state.kartes[i]; if (k) openKarte(k.name, k.phone); }
     function openKarteFor(resId) { const r = state.reservations.find(x => x.id === resId); if (r) openKarte(r.name, r.phone || ''); }
+
+    function compressImage(file, maxSide, quality) {
+      return new Promise((res, rej) => {
+        const img = new Image(), url = URL.createObjectURL(file);
+        img.onload = () => {
+          const sc = Math.min(1, maxSide / Math.max(img.width, img.height));
+          const w = Math.round(img.width * sc), h = Math.round(img.height * sc);
+          const c = document.createElement('canvas'); c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url);
+          let q = quality, d = c.toDataURL('image/jpeg', q);
+          while (d.length > 900000 && q > 0.4) { q -= 0.1; d = c.toDataURL('image/jpeg', q); }
+          res(d);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('写真を読み込めませんでした。')); };
+        img.src = url;
+      });
+    }
+    function openPhoto(p, onDelete) {
+      const w = openSheet(''), box = w.firstElementChild;
+      box.innerHTML = `<img src="${p.data}" class="w-full rounded-xl"><div class="text-xs text-gray-500">${esc(p.date)}（${p.q === 'hi' ? '高画質' : '標準'}）</div><div class="flex gap-2"><button type="button" class="ph-del flex-1 py-2.5 bg-red-100 text-red-600 font-bold rounded-xl text-xs cursor-pointer">この写真を削除</button><button type="button" class="ph-close flex-1 py-2.5 bg-gray-200 text-gray-700 font-bold rounded-xl text-xs cursor-pointer">閉じる</button></div>`;
+      box.querySelector('.ph-close').onclick = () => w.remove();
+      box.querySelector('.ph-del').onclick = async () => {
+        if (!(await askDialog({ title: 'この写真を削除しますか？', ok: '削除する' }))) return;
+        try { await cloud.photoDel(p.id); w.remove(); onDelete(p.id); } catch (e) { notify('削除できませんでした。'); }
+      };
+    }
     function openKarte(name, phone) {
       const w = openSheet(''), box = w.firstElementChild;
       const getK = () => state.kartes[karteIndex(name, phone)];
+      let photos = null, qual = 'std';
+      const kkey = () => { const k = getK(); return phoneKey(k.phone) || ('n_' + nameKey(k.name)); };
+      const renderPhotos = () => {
+        const el = box.querySelector('.kt-photos'); if (!el) return;
+        if (photos === null) { el.innerHTML = '<p class="text-xs text-gray-400 col-span-3">読み込み中…</p>'; return; }
+        el.innerHTML = photos.map(p => `<img src="${p.data}" data-id="${p.id}" class="kt-ph w-full aspect-square object-cover rounded-lg border cursor-pointer">`).join('') || '<p class="text-xs text-gray-400 col-span-3">まだありません。</p>';
+        el.querySelectorAll('.kt-ph').forEach(im => { im.onclick = () => { const p = photos.find(x => x.id === im.dataset.id); if (p) openPhoto(p, id => { photos = photos.filter(x => x.id !== id); renderPhotos(); }); }; });
+      };
+      const bindPhotos = () => {
+        box.querySelectorAll('.kt-q').forEach(r => { r.checked = r.value === qual; r.onchange = () => { qual = r.value; }; });
+        box.querySelector('.kt-photo-in').onchange = async e => {
+          const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+          try {
+            showToast('処理中', '写真を保存しています…');
+            const cfg = qual === 'hi' ? { s: 1200, q: 0.8 } : { s: 800, q: 0.75 };
+            const data = await compressImage(f, cfg.s, cfg.q);
+            const id = 'p' + Date.now() + Math.random().toString(36).slice(2, 6);
+            const obj = { kk: kkey(), date: ymd(new Date()), q: qual, data, createdAt: Date.now() };
+            await cloud.photoAdd(id, obj);
+            photos = [Object.assign({ id }, obj)].concat(photos || []); renderPhotos();
+            showToast('保存完了', '写真を追加しました！');
+          } catch (err) { notify('写真を保存できませんでした。\n' + (err && err.message ? err.message : err)); }
+        };
+        renderPhotos();
+        if (photos === null) cloud.photoList(kkey()).then(l => { photos = l; renderPhotos(); }).catch(() => { const el = box.querySelector('.kt-photos'); if (el) el.innerHTML = '<p class="text-xs text-red-500 col-span-3">写真を読み込めませんでした（Firestoreのルール設定が必要です）。</p>'; });
+      };
       const draw = () => {
         const k = getK(), vs = visitsOf(name, phone);
         const head = `<div class="flex items-start justify-between gap-2"><div class="min-w-0 break-words"><div class="font-bold text-sm">${esc(name)} 様</div><div class="text-xs text-gray-500">${esc(phone || '電話番号なし')}</div></div><button type="button" class="kt-close shrink-0 px-3 py-2 bg-gray-200 text-gray-700 font-bold rounded-xl text-xs cursor-pointer">閉じる</button></div>`;
@@ -2713,10 +2765,15 @@
             <div class="space-y-1.5">${logs.map(l => `<div class="text-xs p-2 border rounded-xl bg-white"><div class="flex justify-between gap-2"><span class="font-bold">${esc(l.date)}　${esc(l.menu || '')}</span><button type="button" data-id="${l.id}" class="kt-log-del shrink-0 text-red-500 cursor-pointer">削除</button></div>${l.mix ? `<div class="text-gray-700">🧪 ${esc(l.mix)}</div>` : ''}${l.note ? `<div class="text-gray-500 break-words">${esc(l.note)}</div>` : ''}</div>`).join('') || '<p class="text-xs text-gray-400">まだありません。</p>'}</div>`;
         }
         const past = vs.length ? `<div class="text-xs font-bold text-gray-700 pt-2 border-t">過去の会計（新しい順）</div><div class="space-y-1">${vs.slice(0, 10).map(v => `<div class="text-xs p-2 border rounded-xl bg-gray-50"><div class="flex justify-between"><span class="font-bold">${esc(v.date)}</span><span>${yen(v.total)}</span></div><div class="text-gray-500 break-words">${esc((v.items || []).map(x => x.n).join(' / '))}</div></div>`).join('')}</div>` : '';
-        box.innerHTML = head + sum + body + past;
+        const photoBlock = k ? `<div class="text-xs font-bold text-gray-700 pt-2 border-t">写真</div>
+            <div class="flex gap-4 text-xs"><label class="flex items-center gap-1"><input type="radio" name="ktq" value="std" class="kt-q"> 標準（約100KB）</label><label class="flex items-center gap-1"><input type="radio" name="ktq" value="hi" class="kt-q"> 高画質（約200KB）</label></div>
+            <label class="block w-full py-2.5 bg-sky-100 text-sky-800 font-bold rounded-xl text-xs text-center cursor-pointer">📷 写真を追加<input type="file" accept="image/*" class="kt-photo-in hidden"></label>
+            <div class="kt-photos grid grid-cols-3 gap-1.5"></div>` : '';
+        box.innerHTML = head + sum + body + photoBlock + past;
         const q = c => box.querySelector(c);
         q('.kt-close').onclick = () => w.remove();
         if (!k) { q('.kt-new').onclick = () => { state.kartes.push({ name, phone, memo: '', logs: [] }); saveKartes(); draw(); }; return; }
+        bindPhotos();
         q('.kt-memo-save').onclick = () => { getK().memo = q('.kt-memo').value; saveKartes(); showToast('保存完了', 'お客様メモを保存しました！'); };
         q('.kt-log-add').onclick = () => {
           const date = q('.kt-date').value, menu = q('.kt-menu').value.trim(), mix = q('.kt-mix').value.trim(), note = q('.kt-note').value.trim();
@@ -3152,7 +3209,7 @@
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, onSnapshot, runTransaction, writeBatch, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, onSnapshot, runTransaction, writeBatch, updateDoc, arrayUnion, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
     import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
     const ADMIN_EMAIL = 'rhphairdesign@gmail.com';
@@ -3169,6 +3226,9 @@
     const col = n => collection(db, n);
     const cloud = window.cloud;
     const adminKeys = ['rhp_kartes_nocoup', 'rhp_products_nocoup', 'rhp_visits_nocoup', 'rhp_prodgenres_nocoup', 'rhp_custlinks_nocoup'];
+    cloud.photoAdd = (id, o) => setDoc(doc(col('kphotos'), id), o);
+    cloud.photoList = async kk => { const snap = await getDocs(query(col('kphotos'), where('kk', '==', kk))); const out = []; snap.forEach(d => out.push({ id: d.id, ...d.data() })); return out.sort((a, b) => b.createdAt - a.createdAt); };
+    cloud.photoDel = id => deleteDoc(doc(col('kphotos'), id));
     cloud.save = (key, val) => setDoc(doc(col(adminKeys.includes(key) ? 'admin' : 'appdata'), key), { value: val, updatedAt: Date.now() });
 
     cloud.login = pw => signInWithEmailAndPassword(auth, ADMIN_EMAIL, pw);
