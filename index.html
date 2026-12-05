@@ -853,6 +853,15 @@
           <div id="cl-list" class="space-y-2 text-xs max-h-96 overflow-y-auto"></div>
         </div>
 
+        <!-- お客様の統合 -->
+        <div class="bg-white rounded-3xl p-5 shadow-sm border">
+          <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fa-solid fa-people-arrows text-amber-600"></i> お客様の統合（同じ方が2人分のとき）</h3>
+          <p class="text-xs text-gray-500 mb-3">お名前（一部でOK）か電話番号で検索して、同じ方をチェックしてください。カルテ・来店履歴・写真・予約が1人にまとまります。実行の前に確認画面が出ます。</p>
+          <input type="text" id="mg-search" oninput="renderMerge()" placeholder="お名前・電話番号で検索" class="w-full p-2.5 border rounded-xl bg-gray-50 text-xs mb-3">
+          <div id="mg-list" class="space-y-2 text-xs max-h-80 overflow-y-auto mb-3"></div>
+          <button type="button" id="mg-go" onclick="mgStart()" class="w-full py-2.5 bg-slate-800 text-white font-bold rounded-xl text-xs cursor-pointer disabled:opacity-40" disabled>統合する（2人以上チェック）</button>
+        </div>
+
         <!-- バックアップ -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fa-solid fa-floppy-disk text-amber-600"></i> バックアップ（データの控え）</h3>
@@ -903,7 +912,7 @@
         <!-- 予約の受付ルール -->
         <div class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/05-a）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/05-b）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2724,6 +2733,7 @@
       const pk = phoneKey(phone);
       let i = pk ? state.kartes.findIndex(k => phoneKey(k.phone) === pk) : -1;
       if (i < 0 && nameKey(name)) i = state.kartes.findIndex(k => nameKey(k.name) === nameKey(name));
+      if (i < 0 && nameKey(name)) i = state.kartes.findIndex(k => (k.aliases || []).includes(nameKey(name)));
       return i;
     }
     function visitsOf(name, phone) {
@@ -2789,7 +2799,7 @@
         if (photos === null) cloud.photoList(kkey()).then(l => { photos = l; renderPhotos(); }).catch(() => { const el = box.querySelector('.kt-photos'); if (el) el.innerHTML = '<p class="text-xs text-red-500 col-span-3">写真を読み込めませんでした（Firestoreのルール設定が必要です）。</p>'; });
       };
       const draw = () => {
-        const k = getK(), vs = visitsOf(name, phone);
+        const k = getK(), vs = k ? visitsOf(k.name, k.phone) : visitsOf(name, phone);
         const head = `<div class="flex items-start justify-between gap-2"><div class="min-w-0 break-words"><div class="font-bold text-sm">${esc(name)} 様</div><div class="text-xs text-gray-500">${esc(phone || '電話番号なし')}</div></div><button type="button" class="kt-close shrink-0 px-3 py-2 bg-gray-200 text-gray-700 font-bold rounded-xl text-xs cursor-pointer">閉じる</button></div>`;
         const sum = `<div class="text-xs text-gray-600 p-2 rounded-xl bg-gray-50 border">来店 <b>${vs.length}</b>回${vs.length ? '　最終来店 ' + esc(vs[0].date) : ''}</div>`;
         let body;
@@ -2832,6 +2842,110 @@
         }; });
       };
       draw();
+    }
+
+    // ---- お客様の統合（名前で検索→チェック→確認→統合）----
+    const mgSel = new Set();
+    const mgNorm = s => nameKey(s).toLowerCase().replace(/[ァ-ヶ]/g, c => String.fromCharCode(c.charCodeAt(0) - 0x60));
+    const mgKeyOf = (name, phone) => phoneKey(phone) || (nameKey(name) ? 'n_' + nameKey(name) : '');
+    function mgGroups() {
+      const m = new Map();
+      const get = (name, phone) => {
+        const k = mgKeyOf(name, phone); if (!k) return null;
+        if (!m.has(k)) m.set(k, { key: k, name: '', phone: '', kartes: [], visits: 0, res: 0 });
+        const g = m.get(k); if (!g.name && name) g.name = name; if (!g.phone && phone) g.phone = phone; return g;
+      };
+      (state.kartes || []).forEach(k => { const g = get(k.name, k.phone); if (g) g.kartes.push(k); });
+      (state.visits || []).forEach(v => { const g = get(v.name, v.phone); if (g) g.visits++; });
+      (state.reservations || []).forEach(r => { const g = get(r.name, r.phone); if (g) g.res++; });
+      return [...m.values()];
+    }
+    function renderMerge() {
+      const box = document.getElementById('mg-list'); if (!box) return;
+      const raw = (document.getElementById('mg-search') || {}).value || '';
+      const qv = mgNorm(raw), qd = phoneKey(raw);
+      const all = mgGroups();
+      let hit = (qv || qd) ? all.filter(g => (qv && mgNorm(g.name).includes(qv)) || (qd.length >= 3 && phoneKey(g.phone).includes(qd))) : [];
+      const picked = all.filter(g => mgSel.has(g.key));
+      const rest = hit.filter(g => !mgSel.has(g.key)).sort((a, b) => mgNorm(a.name).localeCompare(mgNorm(b.name), 'ja')).slice(0, 30);
+      const rows = picked.concat(rest);
+      box.innerHTML = rows.map(g => `<label class="flex items-start gap-2 p-2.5 border rounded-xl cursor-pointer ${mgSel.has(g.key) ? 'bg-amber-50 border-amber-300' : 'bg-white'}"><input type="checkbox" class="mt-0.5 w-4 h-4 accent-amber-500" data-k="${esc(g.key)}" ${mgSel.has(g.key) ? 'checked' : ''} onchange="mgToggle(this.dataset.k, this.checked)"><span class="min-w-0 break-words"><b>${esc(g.name)} 様</b>　${esc(g.phone || '電話番号なし')}<br><span class="text-gray-500">カルテ${g.kartes.length ? 'あり' : 'なし'}・来店${g.visits}回・予約${g.res}件</span></span></label>`).join('') || (raw ? '<p class="text-gray-400">該当するお客様がいません。</p>' : '<p class="text-gray-400">お名前の一部を入れて検索してください。</p>');
+      const go = document.getElementById('mg-go');
+      if (go) { go.disabled = mgSel.size < 2; go.textContent = mgSel.size < 2 ? '統合する（2人以上チェック）' : '選んだ' + mgSel.size + '人を統合する'; }
+    }
+    function mgToggle(k, on) { if (on) mgSel.add(k); else mgSel.delete(k); renderMerge(); }
+    function mgStart() {
+      const all = mgGroups().filter(g => mgSel.has(g.key));
+      if (all.length < 2) { notify('統合するお客様を、2人以上チェックしてください。'); return; }
+      if (all.length > 5) { notify('一度に統合できるのは5人までです。'); return; }
+      const sorted = all.slice().sort((a, b) => (phoneKey(b.phone) ? 1 : 0) - (phoneKey(a.phone) ? 1 : 0) || b.visits - a.visits);
+      const w = openSheet(''), box = w.firstElementChild;
+      box.innerHTML = `<div class="font-bold text-sm">どのお客様の名前・電話番号を残しますか？</div>
+        <p class="text-xs text-gray-500">選ばなかったお客様のカルテ・来店履歴・写真・予約は、残すお客様にまとまります。</p>
+        <div class="space-y-2">${all.map(g => `<label class="flex items-start gap-2 p-3 border rounded-xl text-xs cursor-pointer"><input type="radio" name="mgmain" value="${esc(g.key)}" class="mt-0.5" ${g.key === sorted[0].key ? 'checked' : ''}><span class="min-w-0 break-words"><b>${esc(g.name)} 様</b><br>${esc(g.phone || '電話番号なし')}<br><span class="text-gray-500">カルテ${g.kartes.length ? 'あり' : 'なし'}・来店${g.visits}回・予約${g.res}件</span></span></label>`).join('')}</div>` + sheetButtons('次へ（確認画面）');
+      box.querySelector('.sh-cancel').onclick = () => w.remove();
+      box.querySelector('.sh-ok').onclick = async () => {
+        const sel = box.querySelector('input[name=mgmain]:checked'); if (!sel) return;
+        const main = all.find(g => g.key === sel.value), others = all.filter(g => g !== main);
+        const phone = phoneKey(main.phone) ? main.phone : ((others.find(g => phoneKey(g.phone)) || {}).phone || '');
+        const logsN = others.reduce((n, g) => n + g.kartes.reduce((m, k) => m + (k.logs || []).length, 0), 0);
+        const oldPh = others.filter(g => phoneKey(g.phone) && phoneKey(g.phone) !== phoneKey(phone)).map(g => g.phone);
+        const msg = '【残す】' + main.name + ' 様（' + (phone || '電話番号なし') + '）\n' +
+          '【まとめる】' + others.map(g => g.name + ' 様（' + (g.phone || '電話番号なし') + '）').join('、') + '\n\n' +
+          '移るもの：予約 ' + others.reduce((n, g) => n + g.res, 0) + '件、来店履歴 ' + others.reduce((n, g) => n + g.visits, 0) + '回分、カルテの施術記録 ' + logsN + '件、メモ、写真\n' +
+          (oldPh.length ? '※別の電話番号（' + oldPh.join('、') + '）は使われなくなります（カルテのメモに残します）。\n' : '') +
+          '\n元に戻せません。心配なときは、先にバックアップを保存してください。';
+        const ok = await askDialog({ title: 'この内容で統合しますか？', message: msg, ok: '統合する', cancel: 'やめる' });
+        if (!ok) return;
+        w.remove();
+        mgRun(main, others, phone);
+      };
+    }
+    async function mgRun(main, others, phone) {
+      try {
+        showToast('処理中', 'お客様を統合しています…');
+        const allG = [main].concat(others);
+        const keySet = new Set(allG.map(g => g.key));
+        const newKk = mgKeyOf(main.name, phone);
+        // 1) 写真（先に移す。失敗したらここで止まり、ほかは変わらない）
+        for (const g of allG) { if (g.key !== newKk) await cloud.photoMove(g.key, newKk); }
+        // 2) カルテ
+        const src = [];
+        main.kartes.slice(1).forEach(k => src.push(k));
+        others.forEach(g => g.kartes.forEach(k => src.push(k)));
+        let target = main.kartes[0];
+        if (!target && src.length) { target = { name: main.name, phone, memo: '', logs: [] }; state.kartes.push(target); }
+        if (target) {
+          const memos = []; if (target.memo && target.memo.trim()) memos.push(target.memo.trim());
+          let seq = 0;
+          src.forEach(k => {
+            if (k.memo && k.memo.trim()) memos.push('【' + (k.name || '') + ' 様のメモ】' + k.memo.trim());
+            target.logs = (target.logs || []).concat((k.logs || []).map(l => Object.assign({}, l, { id: Date.now() + (seq++) })));
+          });
+          others.forEach(g => { if (phoneKey(g.phone) && phoneKey(g.phone) !== phoneKey(phone)) memos.push('（統合前の電話番号：' + g.phone + '）'); });
+          const al = new Set(target.aliases || []);
+          allG.forEach(g => { g.kartes.concat([{ name: g.name }]).forEach(k => { const nk = nameKey(k.name); if (nk && nk !== nameKey(main.name)) al.add(nk); }); });
+          target.memo = memos.join('\n'); target.name = main.name; target.phone = phone; target.aliases = [...al];
+          state.kartes = state.kartes.filter(k => !src.includes(k));
+        }
+        saveKartes();
+        // 3) 来店履歴
+        let vch = false;
+        state.visits.forEach(v => { if (keySet.has(mgKeyOf(v.name, v.phone)) && (v.name !== main.name || v.phone !== phone)) { v.name = main.name; v.phone = phone; vch = true; } });
+        if (vch) { cloud.set('rhp_visits_nocoup', JSON.stringify(state.visits)); renderVisits(); }
+        // 4) 予約
+        let fail = 0;
+        const rs = (state.reservations || []).filter(r => keySet.has(mgKeyOf(r.name, r.phone)) && (r.name !== main.name || r.phone !== phone));
+        for (const r of rs) { try { await cloud.resUpdate(r.rid, { name: main.name, phone }); } catch (e) { console.error(e); fail++; } }
+        // 5) お客様ページ（専用リンク発行済みの場合のみ更新）
+        try { const kd = clDigits(phone); if (kd.length >= 8 && clLinks()[kd]) await clSync([kd]); } catch (e) { console.error(e); }
+        mgSel.clear(); renderMerge(); renderKartes(); updateDashboard();
+        if (fail) notify('統合しました。ただし、予約' + fail + '件の名前を直せませんでした。もう一度、同じお客様を統合してみてください。');
+        else showToast('統合しました', main.name + ' 様に1人分にまとめました。');
+      } catch (err) {
+        console.error(err);
+        notify('統合できませんでした。\n（' + errText(err) + '）\n写真を移す前の段階で止まった場合は、何も変わっていません。');
+      }
     }
 
     async function searchCustomerBooking(e) {
@@ -3000,6 +3114,7 @@
       el.innerHTML = h;
     }
     { const __rv = renderVisits; renderVisits = function () { __rv.apply(this, arguments); try { renderCustLinks(); } catch (e) {} }; }
+    { const __rm = renderVisits; renderVisits = function () { __rm.apply(this, arguments); try { renderMerge(); } catch (e) {} }; }
 
     // お客様側：専用ページの表示
     let mpData = null;
@@ -3291,6 +3406,14 @@
       return { out, counts };
     };
 
+    cloud.photoMove = async (oldKk, newKk) => {
+      const snap = await getDocs(query(col('kphotos'), where('kk', '==', oldKk)));
+      let n = 0, b = writeBatch(db), c = 0;
+      for (const d of snap.docs) { b.update(d.ref, { kk: newKk }); c++; n++; if (c >= 400) { await b.commit(); b = writeBatch(db); c = 0; } }
+      if (c) await b.commit();
+      return n;
+    };
+    cloud.resUpdate = (rid, o) => updateDoc(doc(col('reservations'), rid), o);
     cloud.login = pw => signInWithEmailAndPassword(auth, ADMIN_EMAIL, pw);
     cloud.isAdmin = () => !!auth.currentUser && auth.currentUser.email === ADMIN_EMAIL;
 
