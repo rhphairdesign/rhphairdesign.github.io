@@ -1106,7 +1106,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/12-b）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/12-c）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1449,6 +1449,14 @@
     ];
 
     const DEFAULT_MENU_GENRES = ["カット", "カラー", "パーマ", "縮毛矯正", "トリートメント", "スパ・その他"];
+    // メニューの種類は保存データの並びに関係なく、いつもこの順で出す（その他系は最後）
+    function orderedMenuCats(list) {
+      const uniq = [...new Set((list || []).filter(Boolean))];
+      const head = DEFAULT_MENU_GENRES.filter(c => c !== "スパ・その他" && uniq.includes(c));
+      const mid = uniq.filter(c => !DEFAULT_MENU_GENRES.includes(c) && c !== "その他");
+      const tail = uniq.filter(c => c === "スパ・その他" || c === "その他");
+      return [...head, ...mid, ...tail];
+    }
     let menuGenres = [...DEFAULT_MENU_GENRES];
     let categories = ["すべて", ...menuGenres];
     const DEFAULT_BOOKING = { timeSlots: Array.from({ length: 20 }, (_, i) => { const m = 570 + i * 30; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }), minDays: 1, maxDays: 120, cancelDays: 1, closeTime: '20:00', weekly: true, lastOn: false, fitOn: false, fitGap: 90, fitBig: 5, noticeOn: true, noticeText: 'こちらの時間は通常の営業時間を過ぎてのご案内になります。ご了承のうえご予約ください。' };
@@ -1725,7 +1733,7 @@ function showTab(tabName) {
     function renderMenuList() {
       const container = document.getElementById('menu-list-container');
       if (!container) return;
-      const cats = [...new Set(allMenus.map(m => m.category))];
+      const cats = orderedMenuCats(allMenus.map(m => m.category));
       if (!cats.length) {
         container.innerHTML = '<p class="text-xs text-gray-400 py-4 text-center">該当メニューはありません。</p>';
         return;
@@ -2039,7 +2047,7 @@ function showTab(tabName) {
       let g = [...DEFAULT_MENU_GENRES];
       try { const v = cloud.get('rhp_menu_genres_nocoup'); if (v) { const a = JSON.parse(v); if (Array.isArray(a) && a.length) g = a; } } catch (e) { }
       allMenus.forEach(m => { if (m.category && !g.includes(m.category)) g.push(m.category); });
-      menuGenres = g; categories = ['すべて', ...g];
+      menuGenres = orderedMenuCats(g); categories = ['すべて', ...menuGenres];
       if (state.activeCategory !== 'すべて' && !g.includes(state.activeCategory)) state.activeCategory = 'すべて';
     }
     function saveMenuGenres() {
@@ -2924,9 +2932,9 @@ function showTab(tabName) {
       });
     }
     function addPhoneBooking(date, t) {
-      const cats = [...new Set(allMenus.map(m => m.category || 'その他'))];
+      const cats = orderedMenuCats(allMenus.map(m => m.category || 'その他'));
       const menuHtml = cats.map(c => `<div class="pb-cat" data-cat="${esc(c)}">${esc(c)}</div>` + allMenus.filter(m => (m.category || 'その他') === c).map(m => `<label class="pb-opt" data-cat="${esc(c)}" data-name="${esc(m.name)}"><input type="checkbox" value="${esc(m.name)}" data-time="${Number(m.time) || 0}"><span class="pb-opt-t">${esc(m.name).replace(/＋/g, '＋<wbr>')}</span><span class="pb-opt-m">${Number(m.time) || 0}分</span></label>`).join('')).join('') + '<div class="pb-none" style="display:none">当てはまるメニューがありません。検索の文字を減らしてみてください。</div>';
-      const tabHtml = ['すべて', ...cats].map(c => `<button type="button" class="pb-tab" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
+      const tabHtml = cats.map(c => `<button type="button" class="pb-tab" data-cat="${esc(c)}">${esc(c)}</button>`).join('');
       const w = openSheet(`<div class="font-bold text-base">電話予約を入れる</div>
         <div class="text-sm font-bold" style="color:#8a5a14">${esc(date)}　${esc(t)}〜</div>
         <div class="pb-step"><span class="pb-no">1</span>お客様（既存のお客様は検索できます）</div>
@@ -2974,14 +2982,14 @@ function showTab(tabName) {
         });
       };
       seEl.addEventListener('input', runSearch);
-      // メニュー選び（12/12-b）：種類タブ＋検索で絞り込む。検索中は全種類から探す
+      // メニュー選び（12/12-c）：種類タブは固定順・「すべて」なし。検索中は全種類から探す
       const msEl = w.querySelector('.pb-msearch');
-      let pbCat = cats.includes('カット') ? 'カット' : 'すべて';
+      let pbCat = cats.includes('カット') ? 'カット' : cats[0];
       const applyMenuFilter = () => {
         const q = foldK(msEl.value.trim());
         let shown = 0;
         w.querySelectorAll('.pb-opt').forEach(el => {
-          const ok = q ? foldK(el.dataset.name).includes(q) : (pbCat === 'すべて' || el.dataset.cat === pbCat);
+          const ok = q ? foldK(el.dataset.name).includes(q) : el.dataset.cat === pbCat;
           el.style.display = ok ? '' : 'none'; if (ok) shown++;
         });
         w.querySelectorAll('.pb-cat').forEach(el => {
