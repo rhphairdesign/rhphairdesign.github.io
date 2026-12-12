@@ -736,6 +736,10 @@
         </h3>
 
         <form id="booking-form" onsubmit="submitBooking(event)" class="space-y-4">
+          <div id="book-autofill-note" class="hidden p-3 bg-emerald-50 rounded-xl border border-emerald-200 text-xs text-emerald-800 font-bold flex items-center justify-between gap-2">
+            <span>前回の入力内容を自動で入れています。</span>
+            <button type="button" onclick="clearSavedCustomer()" class="shrink-0 px-3 py-1.5 bg-white border border-emerald-300 text-emerald-800 font-bold rounded-lg cursor-pointer">別の人として予約する</button>
+          </div>
           <div class="p-4 bg-amber-50 rounded-2xl border border-amber-200 mb-4 text-xs">
             <div class="font-bold text-gray-700 mb-1">選択中のご予約内容</div>
             <div id="display-selected-summary" class="text-amber-700 font-bold text-sm">日時未選択</div>
@@ -777,8 +781,10 @@
       </div>
 
 
-      <!-- キャンセル待ち登録 -->
+      <!-- キャンセル待ち登録（最初は閉じている） -->
       <div class="bg-white rounded-3xl p-5 shadow-sm border border-gray-200 mb-6">
+        <button type="button" id="waitlist-toggle" onclick="toggleWaitlistForm()" aria-expanded="false" class="w-full py-3.5 bg-white border-2 border-amber-400 text-amber-800 font-bold rounded-2xl text-sm cursor-pointer">希望日に空きがない方はこちら（キャンセル待ち登録）</button>
+        <div id="waitlist-body" class="hidden mt-4">
         <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2">
           <span class="w-6 h-6 rounded-full bg-amber-500 text-slate-900 text-xs flex items-center justify-center font-bold">待</span>
           キャンセル待ち登録
@@ -797,38 +803,41 @@
             <label class="block text-xs font-bold text-gray-700 mb-1">メールアドレス</label>
             <input type="text" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" id="wl-email" required placeholder="example@email.com" onblur="this.value = cleanEmail(this.value)" class="w-full p-3 border rounded-xl text-sm bg-gray-50">
           </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-gray-700 mb-1">希望日（開始）</label>
-              <input type="date" id="wl-from" required class="w-full p-3 border rounded-xl text-sm bg-gray-50">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">希望日</label>
+            <div class="flex flex-wrap gap-2 mb-2" id="wl-preset-chips">
+              <button type="button" class="wl-chip" data-group="preset" data-value="day" onclick="selectWaitChip(this)">この日だけ</button>
+              <button type="button" class="wl-chip" data-group="preset" data-value="week" onclick="selectWaitChip(this)">1週間以内</button>
+              <button type="button" class="wl-chip" data-group="preset" data-value="month" onclick="selectWaitChip(this)">1か月以内</button>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 mb-1">希望日（終了）</label>
-              <input type="date" id="wl-to" required class="w-full p-3 border rounded-xl text-sm bg-gray-50">
-            </div>
+            <input type="date" id="wl-date" required onchange="updateWaitDates()" class="w-full p-3 border rounded-xl text-sm bg-gray-50">
+            <p id="wl-range-note" class="text-[11px] text-gray-500 mt-1"></p>
+            <input type="hidden" id="wl-from"><input type="hidden" id="wl-to">
           </div>
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-bold text-gray-700 mb-1">時間帯</label>
-              <select id="wl-band" class="w-full p-3 border rounded-xl text-sm bg-gray-50">
-                <option value="any">指定なし</option>
-                <option value="am">午前</option>
-                <option value="pm">午後</option>
-                <option value="eve">夕方以降</option>
-              </select>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">時間帯</label>
+            <div class="flex flex-wrap gap-2" id="wl-band-chips">
+              <button type="button" class="wl-chip" data-group="band" data-value="any" onclick="selectWaitChip(this)">指定なし</button>
+              <button type="button" class="wl-chip" data-group="band" data-value="am" onclick="selectWaitChip(this)">午前</button>
+              <button type="button" class="wl-chip" data-group="band" data-value="pm" onclick="selectWaitChip(this)">午後</button>
+              <button type="button" class="wl-chip" data-group="band" data-value="eve" onclick="selectWaitChip(this)">夕方以降</button>
             </div>
-            <div>
-              <label class="block text-xs font-bold text-gray-700 mb-1">直前のご案内</label>
-              <select id="wl-lead" class="w-full p-3 border rounded-xl text-sm bg-gray-50">
-                <option value="0">当日でも可</option>
-                <option value="1">前日まで</option>
-                <option value="3">3日前まで</option>
-              </select>
+            <input type="hidden" id="wl-band" value="any">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">直前のご案内</label>
+            <div class="flex flex-wrap gap-2" id="wl-lead-chips">
+              <button type="button" class="wl-chip" data-group="lead" data-value="0" onclick="selectWaitChip(this)">当日でも可</button>
+              <button type="button" class="wl-chip" data-group="lead" data-value="1" onclick="selectWaitChip(this)">前日まで</button>
+              <button type="button" class="wl-chip" data-group="lead" data-value="3" onclick="selectWaitChip(this)">3日前まで</button>
             </div>
+            <input type="hidden" id="wl-lead" value="0">
           </div>
           <div>
             <label class="block text-xs font-bold text-gray-700 mb-1">希望メニュー</label>
-            <select id="wl-menu" required class="w-full p-3 border rounded-xl text-sm bg-gray-50"></select>
+            <div class="flex flex-wrap gap-2 mb-2" id="wl-menu-cats"></div>
+            <div class="space-y-2" id="wl-menu-list"></div>
+            <input type="hidden" id="wl-menu">
           </div>
           <div>
             <label class="block text-xs font-bold text-gray-700 mb-1">メモ（任意）</label>
@@ -836,7 +845,9 @@
           </div>
           <p id="wl-status" class="text-xs font-bold"></p>
           <button type="submit" id="wl-submit" class="w-full py-4 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-2xl shadow-md text-sm transition cursor-pointer">キャンセル待ちに登録する</button>
+          <button type="button" onclick="toggleWaitlistForm()" class="w-full py-2.5 bg-gray-100 text-gray-600 font-bold rounded-2xl text-xs cursor-pointer">閉じる</button>
         </form>
+        </div>
       </div>
     </div>
 
@@ -1203,7 +1214,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/12-e）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/12-f）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1746,6 +1757,7 @@ function showTab(tabName) {
       renderCustomHolidays();
       updateDashboard();
       renderWaitMenuOptions();
+      applySavedCustomer();
       renderRemindSettings();
       renderBackupLast();
       renderWaitlistAdmin();
@@ -2112,6 +2124,7 @@ function showTab(tabName) {
         return;
       }
       keys.forEach(k => { state.slots[k] = rid; });
+      saveCustomerInfo(name, phone, email, kana);
       sendMail('booked', rid, window.mpToken || '', window.rebookPrev ? { prev: window.rebookPrev } : undefined);
       window.rebookPrev = null;
       if (window.mpToken) { try { await cloud.addPend(window.mpToken, rid); } catch (e) { console.error(e); } }
@@ -3835,12 +3848,13 @@ function showTab(tabName) {
     function clNewToken() { const a = new Uint8Array(24); crypto.getRandomValues(a); const c = 'abcdefghijkmnpqrstuvwxyz23456789'; return Array.from(a, x => c[x % 32]).join(''); }
     function clCustomers() {
       const m = new Map();
-      const add = (name, phone) => { const k = clDigits(phone); if (k.length < 8) return; if (!m.has(k)) m.set(k, { key: k, name: name || '', phone: phone || '' }); else if (name) m.get(k).name = name; };
-      (state.visits || []).forEach(v => add(v.name, v.phone));
-      (state.reservations || []).forEach(r => add(r.name, r.phone));
+      const add = (name, phone, email, kana) => { const k = clDigits(phone); if (k.length < 8) return; if (!m.has(k)) m.set(k, { key: k, name: name || '', phone: phone || '', email: email || '', kana: kana || '' }); const c = m.get(k); if (name) c.name = name; if (phone) c.phone = phone; if (email) c.email = email; if (kana) c.kana = kana; };
+      (state.visits || []).forEach(v => add(v.name, v.phone, v.email, v.kana));
+      (state.kartes || []).forEach(k => add(k.name, k.phone, k.email, k.kana));
+      (state.reservations || []).forEach(r => add(r.name, r.phone, r.email, r.kana));
       return m;
     }
-    function clBuild(key, name) {
+    function clBuild(key, name, extra) {
       const dd = n => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
       const today = dd(0), lo = dd(-183), hi = dd(183);
       const prod = new Set((state.products || []).map(p => p.name));
@@ -3850,11 +3864,11 @@ function showTab(tabName) {
       const vs = (state.visits || []).filter(v => clDigits(v.phone) === key && v.date >= lo && v.date <= today)
         .sort((a, b) => b.date.localeCompare(a.date))
         .map(v => ({ date: v.date, menus: (v.items || []).filter(x => !prod.has(x.n)).map(x => x.n) }));
-      return { name: name || '', upcoming: up, visits: vs, pend: [], updatedAt: Date.now() };
+      return { name: name || '', phone: (extra && extra.phone) || '', email: (extra && extra.email) || '', kana: (extra && extra.kana) || '', upcoming: up, visits: vs, pend: [], updatedAt: Date.now() };
     }
     async function clSync(keys) {
       const links = clLinks(), cus = clCustomers(), arr = []; let changed = false;
-      keys.forEach(k => { const c = cus.get(k); if (!c) return; if (!links[k]) { links[k] = clNewToken(); changed = true; } arr.push({ token: links[k], data: clBuild(k, c.name) }); });
+      keys.forEach(k => { const c = cus.get(k); if (!c) return; if (!links[k]) { links[k] = clNewToken(); changed = true; } arr.push({ token: links[k], data: clBuild(k, c.name, c) }); });
       if (changed) cloud.set('rhp_custlinks_nocoup', JSON.stringify(links));
       await cloud.putPages(arr);
       return links;
@@ -3868,7 +3882,7 @@ function showTab(tabName) {
           const links = clLinks(), cus = clCustomers(), arr = [], mark = {};
           Object.keys(links).forEach(k => {
             const c = cus.get(k); if (!c) return;
-            const data = clBuild(k, c.name), sig = JSON.stringify({ n: data.name, u: data.upcoming, v: data.visits });
+            const data = clBuild(k, c.name, c), sig = JSON.stringify({ n: data.name, p: data.phone, e: data.email, k: data.kana, u: data.upcoming, v: data.visits });
             if (clLast[k] === sig) return;
             arr.push({ token: links[k], data }); mark[k] = sig;
           });
@@ -3954,8 +3968,16 @@ function showTab(tabName) {
       box.innerHTML = `<h2 class="text-lg font-bold text-gray-800 text-center mb-4">${clEsc(d.name)} 様</h2>
         <div class="grid grid-cols-2 gap-2 mb-4"><button type="button" onclick="mpShow('up')" class="py-3 rounded-xl text-sm font-bold cursor-pointer ${w === 'up' ? on : off}">今後のご予約</button><button type="button" onclick="mpShow('past')" class="py-3 rounded-xl text-sm font-bold cursor-pointer ${w === 'past' ? on : off}">過去のご来店</button></div>
         <div class="space-y-2">${list}</div>
-        <button type="button" onclick="showTab('booking'); window.scrollTo(0, 0);" class="mt-5 w-full py-3.5 bg-amber-500 text-slate-900 font-bold rounded-xl text-sm cursor-pointer">ご予約はこちら</button>
+        <button type="button" onclick="mpBook()" class="mt-5 w-full py-3.5 bg-amber-500 text-slate-900 font-bold rounded-xl text-sm cursor-pointer">ご予約はこちら</button>
         ${upd ? `<p class="text-[11px] text-gray-400 mt-3 text-center">${upd.getMonth() + 1}/${upd.getDate()} 時点の情報です</p>` : ''}`;
+    }
+    function mpBook() {
+      const d = mpData || {};
+      const saved = loadSavedCustomer() || {};
+      const info = { name: d.name || saved.name || '', phone: d.phone || saved.phone || '', email: d.email || saved.email || '', kana: d.kana || saved.kana || '' };
+      if (info.name || info.phone || info.email) saveCustomerInfo(info.name, info.phone, info.email, info.kana);
+      fillCustomerForms(info, true);
+      showTab('booking'); window.scrollTo(0, 0);
     }
     function mpOpen(c) {
       showTab('cancel'); window.scrollTo(0, 0);
@@ -4393,6 +4415,42 @@ prev = b;
 return { slots, refs, conflicts};
 }
 
+
+// 2回目から自動入力（パスワード式ログインは使わない。端末のlocalStorageに保存）
+const CUST_SAVE_KEY = 'rhp_saved_customer';
+function saveCustomerInfo(name, phone, email, kana) {
+try {
+const prev = loadSavedCustomer() || {};
+const info = { name: String(name || prev.name || ''), phone: String(phone || prev.phone || ''), email: String(email || prev.email || ''), kana: String(kana || prev.kana || '') };
+localStorage.setItem(CUST_SAVE_KEY, JSON.stringify(info));
+updateAutofillNote();
+return info;
+} catch (e) { return null; }
+}
+function loadSavedCustomer() {
+try { const v = localStorage.getItem(CUST_SAVE_KEY); const o = v? JSON.parse(v): null; return (o && typeof o === 'object' && (o.name || o.phone || o.email))? o: null; } catch (e) { return null; }
+}
+function fillCustomerForms(info, force) {
+if (!info) return;
+const set = (id, v) => { const el = document.getElementById(id); if (el && v && (force ||!el.value)) el.value = v; };
+set('book-name', info.name); set('book-phone', info.phone); set('book-email', info.email); set('book-kana', info.kana);
+set('wl-name', info.name); set('wl-phone', info.phone); set('wl-email', info.email);
+updateAutofillNote();
+}
+function applySavedCustomer(force) { const info = loadSavedCustomer(); if (info) fillCustomerForms(info, !!force); else updateAutofillNote(); }
+function updateAutofillNote() {
+const el = document.getElementById('book-autofill-note'); if (!el) return;
+const has = !!loadSavedCustomer();
+el.classList.toggle('hidden', !has);
+el.classList.toggle('flex', has);
+}
+function clearSavedCustomer() {
+try { localStorage.removeItem(CUST_SAVE_KEY); } catch (e) {}
+['book-name', 'book-phone', 'book-email', 'book-kana', 'wl-name', 'wl-phone', 'wl-email'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+updateAutofillNote();
+showToast('入力を消しました', '別の方としてご予約いただけます。');
+}
+
 // キャンセル待ち
 let waitItems = [];
 let waitErrorMsg = '';
@@ -4407,18 +4465,75 @@ if (name.includes('カット') && name.includes('カラー')) t = Math.max(t, 18
 else if (name.includes('カット') &&!name.includes('前髪')) t = Math.max(t, 90);
 return t || 90;
 }
-function renderWaitMenuOptions() {
-const sel = document.getElementById('wl-menu');
-if (!sel) return;
-const cur = sel.value;
-const cats = orderedMenuCats(allMenus.map(m => m.category));
-sel.innerHTML = cats.map(c => '<optgroup label="' + esc(c) + '">' +
-allMenus.filter(m => m.category === c).map(m => '<option value="' + esc(m.id) + '">' + esc(m.name) + '（約' + effectiveMenuDur(m) + '分）</option>').join('') +
-'</optgroup>').join('');
-if (cur && [...sel.options].some(o => o.value === cur)) sel.value = cur;
+let wlPreset = 'week';
+let wlCat = '';
+function toggleWaitlistForm() {
+const body = document.getElementById('waitlist-body');
+const btn = document.getElementById('waitlist-toggle');
+if (!body) return;
+const open = body.classList.toggle('hidden') === false;
+if (btn) { btn.setAttribute('aria-expanded', open? 'true': 'false'); btn.textContent = open? 'キャンセル待ち登録を閉じる': '希望日に空きがない方はこちら（キャンセル待ち登録）'; }
+if (open) { applySavedCustomer(); renderWaitMenuOptions(); }
+}
+// 希望日プリセット → 保存形式 from/to への変換（純粋関数）
+function waitPresetRange(dateStr, preset) {
+if (!dateStr) return { from: '', to: '' };
+const span = preset === 'day'? 0: preset === 'month'? 29: 6;
+return { from: dateStr, to: addDaysYmd(dateStr, span)};
+}
+function updateWaitDates() {
+const dateEl = document.getElementById('wl-date');
+if (!dateEl) return;
+if (!dateEl.value) dateEl.value = ymd(new Date());
+const r = waitPresetRange(dateEl.value, wlPreset);
 const from = document.getElementById('wl-from'), to = document.getElementById('wl-to');
-if (from &&!from.value) from.value = ymd(new Date());
-if (to &&!to.value) to.value = addDaysYmd(ymd(new Date()), 30);
+if (from) from.value = r.from;
+if (to) to.value = r.to;
+const note = document.getElementById('wl-range-note');
+if (note) note.textContent = r.from === r.to? 'この日の空きが出たらご連絡します。': r.from + ' 〜 ' + r.to + ' の空きが出たらご連絡します。';
+}
+function paintWaitChips() {
+const band = (document.getElementById('wl-band') || {}).value || 'any';
+const lead = String((document.getElementById('wl-lead') || {}).value || '0');
+const cur = { preset: wlPreset, band, lead };
+document.querySelectorAll('.wl-chip').forEach(c => {
+const on = cur[c.dataset.group] === c.dataset.value;
+c.className = 'wl-chip px-3.5 py-2 rounded-full border text-xs font-bold cursor-pointer ' + (on? 'bg-slate-900 border-slate-900 text-white': 'bg-white border-gray-300 text-gray-600');
+});
+}
+function selectWaitChip(el) {
+const g = el.dataset.group, v = el.dataset.value;
+if (g === 'preset') { wlPreset = v; updateWaitDates(); }
+else if (g === 'band') document.getElementById('wl-band').value = v;
+else if (g === 'lead') document.getElementById('wl-lead').value = v;
+paintWaitChips();
+}
+function menusInCategory(menus, cat) { return (menus || []).filter(m => m.category === cat); }
+function selectWaitCat(el) { wlCat = el.dataset.cat; renderWaitMenuOptions(); }
+function selectWaitMenu(el) { document.getElementById('wl-menu').value = el.dataset.id; renderWaitMenuOptions(); }
+function resetWaitChoices() {
+wlPreset = 'week';
+const band = document.getElementById('wl-band'); if (band) band.value = 'any';
+const lead = document.getElementById('wl-lead'); if (lead) lead.value = '0';
+const menu = document.getElementById('wl-menu'); if (menu) menu.value = '';
+const date = document.getElementById('wl-date'); if (date) date.value = '';
+}
+function renderWaitMenuOptions() {
+const catsEl = document.getElementById('wl-menu-cats');
+const listEl = document.getElementById('wl-menu-list');
+if (!catsEl ||!listEl) return;
+const cats = orderedMenuCats(allMenus.map(m => m.category));
+if (!cats.includes(wlCat)) wlCat = cats.includes('カット')? 'カット': (cats[0] || '');
+catsEl.innerHTML = cats.map(c => '<button type="button" data-cat="' + esc(c) + '" onclick="selectWaitCat(this)" class="px-3.5 py-2 rounded-full border text-xs font-bold cursor-pointer ' + (c === wlCat? 'bg-slate-900 border-slate-900 text-white': 'bg-white border-gray-300 text-gray-600') + '">' + esc(c) + '</button>').join('');
+const menus = menusInCategory(allMenus, wlCat);
+const hidden = document.getElementById('wl-menu');
+if (!menus.some(m => String(m.id) === hidden.value)) hidden.value = menus.length? String(menus[0].id): '';
+listEl.innerHTML = menus.map(m => {
+const on = String(m.id) === hidden.value;
+return '<button type="button" data-id="' + esc(m.id) + '" onclick="selectWaitMenu(this)" class="w-full flex items-center justify-between gap-2 p-3 border rounded-xl text-sm text-left cursor-pointer ' + (on? 'border-amber-500 bg-amber-50 font-bold text-gray-800': 'border-gray-200 bg-gray-50 text-gray-700') + '"><span>' + esc(m.name) + '</span><span class="shrink-0 text-xs text-gray-500">約' + effectiveMenuDur(m) + '分</span></button>';
+}).join('') || '<p class="text-xs text-gray-400 py-2">この種類のメニューはありません。</p>';
+updateWaitDates();
+paintWaitChips();
 }
 async function submitWaitlist(e) {
 e.preventDefault();
@@ -4446,9 +4561,12 @@ const data = { name, phone, email, from, to, band, lead, menuName: menu.name, me
 if (btn) btn.disabled = true;
 try {
 await cloud.waitAdd(id, data);
-if (st) { st.textContent = '✅ キャンセル待ちに登録しました。空きが出たらお店からご連絡します。'; st.className = 'text-xs font-bold text-emerald-700';}
+saveCustomerInfo(name, phone, email);
 document.getElementById('waitlist-form').reset();
+resetWaitChoices();
 renderWaitMenuOptions();
+applySavedCustomer(true);
+if (st) { st.textContent = '✅ キャンセル待ちに登録しました。空きが出たらお店からご連絡します。'; st.className = 'text-xs font-bold text-emerald-700';}
 } catch (err) {
 console.error(err);
 fail('登録できませんでした。お店側の設定（保存先の許可）が必要な可能性があります。お手数ですが、お電話か公式LINEでご連絡ください。（' + errText(err) + '）');
