@@ -775,6 +775,69 @@
           </button>
         </form>
       </div>
+
+
+      <!-- キャンセル待ち登録 -->
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-gray-200 mb-6">
+        <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-amber-500 text-slate-900 text-xs flex items-center justify-center font-bold">待</span>
+          キャンセル待ち登録
+        </h3>
+        <p class="text-xs text-gray-500 mb-4">ご希望の日に空きが出たら、お店からご連絡します。キャンセル待ちはご予約の確定ではありません。空きの長さとメニューの時間が合う場合にご案内します。</p>
+        <form id="waitlist-form" onsubmit="submitWaitlist(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">お名前（フルネーム）</label>
+            <input type="text" id="wl-name" required placeholder="山田 太郎" class="w-full p-3 border rounded-xl text-sm bg-gray-50">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">お電話番号</label>
+            <input type="tel" id="wl-phone" required placeholder="09012345678" class="w-full p-3 border rounded-xl text-sm bg-gray-50">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">メールアドレス</label>
+            <input type="text" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" id="wl-email" required placeholder="example@email.com" onblur="this.value = cleanEmail(this.value)" class="w-full p-3 border rounded-xl text-sm bg-gray-50">
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">希望日（開始）</label>
+              <input type="date" id="wl-from" required class="w-full p-3 border rounded-xl text-sm bg-gray-50">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">希望日（終了）</label>
+              <input type="date" id="wl-to" required class="w-full p-3 border rounded-xl text-sm bg-gray-50">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">時間帯</label>
+              <select id="wl-band" class="w-full p-3 border rounded-xl text-sm bg-gray-50">
+                <option value="any">指定なし</option>
+                <option value="am">午前</option>
+                <option value="pm">午後</option>
+                <option value="eve">夕方以降</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-gray-700 mb-1">直前のご案内</label>
+              <select id="wl-lead" class="w-full p-3 border rounded-xl text-sm bg-gray-50">
+                <option value="0">当日でも可</option>
+                <option value="1">前日まで</option>
+                <option value="3">3日前まで</option>
+              </select>
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">希望メニュー</label>
+            <select id="wl-menu" required class="w-full p-3 border rounded-xl text-sm bg-gray-50"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">メモ（任意）</label>
+            <textarea id="wl-note" maxlength="300" rows="2" placeholder="例：この日だけ希望です" class="w-full p-3 border rounded-xl text-sm bg-gray-50"></textarea>
+          </div>
+          <p id="wl-status" class="text-xs font-bold"></p>
+          <button type="submit" id="wl-submit" class="w-full py-4 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-2xl shadow-md text-sm transition cursor-pointer">キャンセル待ちに登録する</button>
+        </form>
+      </div>
     </div>
 
     <!-- TAB 3: お客様用 予約確認・キャンセル画面 -->
@@ -924,6 +987,21 @@
               📅 直近1週間の予約者をリストアップして文面を作成する
             </button>
           </div>
+
+            <div class="bg-white border border-amber-200 rounded-2xl p-3 space-y-2">
+              <div class="font-bold text-amber-900">確認メールの自動送信（簡易版）</div>
+              <p class="text-gray-600">最初はOFFです。ONにして保存した後、管理画面を開いたときにチェックして送ります。ホットペッパー取り込み分は対象外です。メールアドレスがある予約だけに送ります。</p>
+              <label class="flex items-center gap-2 font-bold text-gray-700 cursor-pointer"><input type="checkbox" id="remind-auto-on" class="w-5 h-5 accent-amber-500 cursor-pointer"> 自動送信をONにする</label>
+              <div class="flex items-center gap-3 flex-wrap font-bold text-gray-700">
+                <span>送るタイミング:</span>
+                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="remind-day w-4 h-4 accent-amber-500 cursor-pointer" value="7"> 7日前</label>
+                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="remind-day w-4 h-4 accent-amber-500 cursor-pointer" value="3"> 3日前</label>
+                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="remind-day w-4 h-4 accent-amber-500 cursor-pointer" value="1"> 1日前</label>
+                <label class="flex items-center gap-1 cursor-pointer"><input type="checkbox" class="remind-day w-4 h-4 accent-amber-500 cursor-pointer" value="0"> 当日</label>
+              </div>
+              <button type="button" onclick="saveRemindSettings()" class="w-full py-2.5 bg-slate-900 text-white font-bold rounded-xl shadow-sm cursor-pointer">自動送信の設定を保存</button>
+              <p id="remind-auto-status" class="text-gray-600"></p>
+            </div>
           <div id="weekly-reminder-output" class="space-y-3 mb-6 hidden"></div>
 
           <div id="new-box" class="mb-3"></div>
@@ -947,6 +1025,16 @@
           </div>
 
           <div id="admin-reservation-list" class="space-y-3"><p class="text-xs text-gray-400 py-3 text-center">現在該当するご予約データはありません。</p></div>
+        </div>
+
+
+        <!-- キャンセル待ち一覧 -->
+        <div data-atab="yoyaku" class="bg-white rounded-3xl p-5 shadow-sm border">
+          <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2">
+            <i class="fa-solid fa-hourglass-half text-amber-600"></i> キャンセル待ち一覧
+          </h3>
+          <p class="text-xs text-gray-500 mb-3">希望期間内の空きと自動で照合します。余り時間が0分または90分以上の候補を先に、余り30〜60分の候補は後回しとして分けます。開始時刻は空きの頭に寄せる前提です。</p>
+          <div id="waitlist-admin-list" class="space-y-3"><p class="text-xs text-gray-400 py-3 text-center">キャンセル待ちはありません。</p></div>
         </div>
 
         <!-- ダッシュボード -->
@@ -1058,6 +1146,15 @@
           </div>
           <p id="bk-status" class="text-xs text-gray-500 mt-3"></p>
           <p class="text-[10px] text-gray-400 mt-1">最後に保存した日時は、このスマホ（パソコン）に記録されます。</p>
+          <p id="bk-last" class="text-xs font-bold text-gray-600 mt-3"></p>
+          <div class="border-t border-gray-200 mt-4 pt-4 space-y-2">
+            <div class="font-bold text-gray-800 text-xs">バックアップから復元</div>
+            <p class="text-xs text-gray-500">保存したバックアップファイルを選ぶと、中身を確認してから現在のデータと入れ替えます。ファイル名は問いません。予約・カルテだけでなく、予約枠も一緒に作り直します。</p>
+            <input type="file" id="bk-restore-file" accept=".json,application/json" onchange="previewRestoreFile(this)" class="w-full p-3 border rounded-xl text-xs bg-gray-50">
+            <p id="bk-restore-info" class="text-xs text-gray-600"></p>
+            <button type="button" id="bk-restore-btn" onclick="runRestore()" disabled class="w-full py-2.5 bg-red-600 text-white font-bold rounded-xl text-xs cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">このバックアップで復元する</button>
+            <p id="bk-restore-status" class="text-xs text-gray-600"></p>
+          </div>
         </div>
 
 
@@ -1106,7 +1203,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/12-c）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/12-e）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1391,7 +1488,7 @@
       let k = '';
       try { const key = clDigits(r.phone); if (key.length >= 8) { const links = await clSync([key]); k = links[key] || ''; } } catch (e) { console.error(e); }
       const res = await sendMailWait('remind', rid, k);
-      if (res === 'ok') showToast('✅ 送信しました', r.name + ' 様へ確認メールを送りました。');
+      if (res === 'ok') { try { await markRemindSent(r, remindDueTimings(daysUntilDate(r.date), remindSettingsLoad().days, r.remindAuto)); } catch (e) { console.error(e); } showToast('✅ 送信しました', r.name + ' 様へ確認メールを送りました。'); }
       else if (res === 'wait') notify('同じお客様には、1時間に1回までしか送れません。しばらくしてからお試しください。');
       else if (res === 'skip') notify('送信できませんでした。予約が見つからないか、読み込みに失敗しました。');
       else if (res === 'unknown') showToast('送信をお願いしました', 'お客様に届くまで、数十秒かかります。（結果は確認できませんでした）');
@@ -1407,8 +1504,10 @@
       cache: {}, save: null,
       setBlockMemos(m) { state.blockMemos = m; renderAdminCalendar(); },
       setNewlog(m) { state.newlog = m; renderAdminCalendar(); },
-      setSlots(m, b) { state.slots = m; state.blocks = b || {}; renderAdminCalendar(); },
-      setReservations(a) { state.reservations = a; renderReservations(); updateDashboard(); renderAdminCalendar(); },
+      setSlots(m, b) { state.slots = m; state.blocks = b || {}; renderAdminCalendar(); if (typeof renderWaitlistAdmin === 'function') renderWaitlistAdmin(); },
+      setReservations(a) { state.reservations = a; reservationsLoaded = true; renderReservations(); updateDashboard(); renderAdminCalendar(); if (typeof maybeAutoRemind === 'function') maybeAutoRemind(); },
+      setWaitlist(a) { waitItems = a || []; waitErrorMsg = ''; renderWaitlistAdmin(); maybeDeleteExpiredWait(); },
+      setWaitError(msg) { waitErrorMsg = msg || ''; renderWaitlistAdmin(); },
       get(key) { return key in this.cache ? this.cache[key] : null; },
       set(key, val) {
         this.cache[key] = val;
@@ -1646,6 +1745,10 @@ function showTab(tabName) {
       renderKartes();
       renderCustomHolidays();
       updateDashboard();
+      renderWaitMenuOptions();
+      renderRemindSettings();
+      renderBackupLast();
+      renderWaitlistAdmin();
       if (!window.__started) showTab('booking');
     }
 
@@ -2299,7 +2402,7 @@ function showTab(tabName) {
       const st = document.getElementById('bk-status');
       const ba = document.getElementById('bk-btn-a'), bb = document.getElementById('bk-btn-b');
       ba.disabled = true; bb.disabled = true;
-      const label = { admin: 'お客様データ・会計・カルテ', appdata: '設定', reservations: '予約', bmemo: '消し込みメモ', hpres: 'ホットペッパー予約', newlog: '新着', cpages: 'お客様ページ', kphotos: '写真' };
+      const label = BK_LABEL;
       try {
         const r = await cloud.backupAll(withPhotos, n => { st.textContent = '読み込み中… ' + (label[n] || n); });
         const now = new Date();
@@ -2315,8 +2418,9 @@ function showTab(tabName) {
         setTimeout(() => URL.revokeObjectURL(url), 60000);
         const mb = (json.length / 1048576).toFixed(1);
         const text = Object.keys(r.counts).map(k => (label[k] || k) + ' ' + r.counts[k] + '件').join('、');
-        st.textContent = '保存しました（約' + mb + 'MB）　' + text;
+        st.textContent = '保存しました（約' + mb + 'MB）　' + text + ((r.skipped && r.skipped.length) ? '　⚠️ ' + r.skipped.map(n => label[n] || n).join('・') + 'は保存先の設定のため含められませんでした' : '');
         try { localStorage.setItem('rhp_last_backup', now.toISOString()); } catch (e) {}
+        renderBackupLast();
       } catch (err) {
         console.error(err);
         st.textContent = '';
@@ -4068,6 +4172,427 @@ function showTab(tabName) {
       el.innerHTML = shownRows.map(a => `<div class="p-3 border rounded-xl bg-gray-50 text-xs"><div class="font-bold text-gray-800">${esc(a[0].name)} 様 <span class="font-normal text-gray-500">${esc(a[0].phone || '')}</span></div><div class="text-amber-700 font-bold">来店${a.length}回 ／ 累計 ${yen(a.reduce((t, v) => t + v.total, 0))}</div>` + a.map(v => `<div class="flex items-start gap-2 mt-2 text-gray-600"><span class="min-w-0 flex-1 break-words">${esc(v.date)} ${yen(v.total)}<br>${v.items.map(x => esc(x.n) + (x.q > 1 ? '×' + x.q : '')).join('、')}</span><button type="button" onclick="delVisit(${v.id})" class="shrink-0 whitespace-nowrap px-3 py-1.5 bg-red-100 text-red-600 font-bold rounded-lg cursor-pointer">削除</button></div>`).join('') + '</div>').join('') || '<p class="text-xs text-gray-400">来店記録はありません。</p>';
       if (!q && rows.length > shownRows.length) el.insertAdjacentHTML('beforeend', '<p class="text-xs text-gray-500">直近に来店した10人を表示中です（ほか ' + (rows.length - shownRows.length) + '人）。お名前で検索すると、全員から探せます。</p>');
     }
+
+// ---- 12/12-d: バックアップ復元・確認メール自動送信・キャンセル待ち ----
+function parseYmdLocal(s) { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})$/); return m? new Date(+m[1], +m[2] - 1, +m[3]): null;}
+function daysUntilDate(dateStr, todayStr) {
+const a = parseYmdLocal(dateStr), b = parseYmdLocal(todayStr || ymd(new Date()));
+if (!a ||!b) return null;
+return Math.round((a - b) / 86400000);
+}
+function addDaysYmd(dateStr, n) { const d = parseYmdLocal(dateStr); if (!d) return dateStr; d.setDate(d.getDate() + n); return ymd(d);}
+
+// 確認メール自動送信（簡易版：管理画面を開いたときにチェック）
+const REMIND_DEFAULT = { on: false, days: [7, 1]}; // 初期値はOFF（前の予約サイトからの引き継ぎ完了後にONにする）
+let remindSettingsSig = '';
+let remindAutoRunning = false;
+let remindAutoRan = false;
+let reservationsLoaded = false;
+function remindSettingsLoad() {
+try {
+const v = cloud.get('rhp_remind_settings_nocoup');
+if (v) {
+const o = JSON.parse(v);
+if (o && typeof o === 'object') return { on: o.on === true, days: Array.isArray(o.days)? o.days.map(Number).filter(d => [7, 3, 1, 0].includes(d)): [...REMIND_DEFAULT.days]};
+}
+} catch (e) {}
+return { on: REMIND_DEFAULT.on, days: [...REMIND_DEFAULT.days]};
+}
+function renderRemindSettings() {
+const onEl = document.getElementById('remind-auto-on');
+if (!onEl) return;
+const s = remindSettingsLoad(), sig = JSON.stringify(s);
+if (sig === remindSettingsSig) return;
+remindSettingsSig = sig;
+onEl.checked =!!s.on;
+document.querySelectorAll('.remind-day').forEach(c => { c.checked = s.days.includes(Number(c.value));});
+}
+function saveRemindSettings() {
+const days = [...document.querySelectorAll('.remind-day')].filter(c => c.checked).map(c => Number(c.value));
+const s = { on:!!document.getElementById('remind-auto-on').checked, days};
+cloud.set('rhp_remind_settings_nocoup', JSON.stringify(s));
+remindSettingsSig = JSON.stringify(s);
+const st = document.getElementById('remind-auto-status');
+if (st) st.textContent = '設定を保存しました（' + (s.on? 'ON・' + (days.length? days.map(d => d === 0? '当日': d + '日前').join('／'): 'タイミング未選択'): 'OFF') + '）。';
+remindAutoRan = false;
+maybeAutoRemind(true);
+}
+// 期限が来ていて未送信のタイミングを返す（例: 予約まで0日で7/1日前設定なら両方）
+function remindDueTimings(daysUntil, settingDays, sentMap) {
+if (daysUntil == null || daysUntil < 0) return [];
+const sent = sentMap || {};
+return (settingDays || []).filter(d => daysUntil <= d &&!sent['d' + d]);
+}
+async function markRemindSent(r, timings) {
+if (!r ||!r.rid ||!timings ||!timings.length) return;
+const map = {...(r.remindAuto || {})};
+const now = Date.now();
+timings.forEach(d => { map['d' + d] = now;});
+await cloud.resUpdate(r.rid, { remindAuto: map});
+r.remindAuto = map;
+}
+async function maybeAutoRemind(force) {
+if (remindAutoRunning) return;
+if (remindAutoRan &&!force) return;
+if (!cloud.isAdmin ||!cloud.isAdmin()) return;
+if (!reservationsLoaded) return;
+const settings = remindSettingsLoad();
+const st = document.getElementById('remind-auto-status');
+if (!settings.on ||!settings.days.length) { if (st &&!st.textContent) st.textContent = '自動送信はOFFです。'; return;}
+remindAutoRan = true;
+remindAutoRunning = true;
+let sent = 0, failed = 0;
+try {
+const today = ymd(new Date());
+const targets = (state.reservations || [])
+.filter(r => r && r.rid && r.email && r.date)
+.map(r => ({ r, due: remindDueTimings(daysUntilDate(r.date, today), settings.days, r.remindAuto)}))
+.filter(x => x.due.length)
+.sort((a, b) => (a.r.date + (a.r.time || '')).localeCompare(b.r.date + (b.r.time || '')));
+for (const x of targets) {
+let k = '';
+try { const key = clDigits(x.r.phone); if (key.length >= 8) { const links = await clSync([key]); k = links[key] || '';}} catch (e) { console.error(e);}
+const res = await sendMailWait('remind', x.r.rid, k);
+if (res === 'ok') {
+try { await markRemindSent(x.r, x.due); sent++;} catch (e) { console.error(e); failed++;}
+} else {
+console.warn('auto remind failed', res);
+failed++;
+}
+}
+if (st) st.textContent = targets.length
+? '自動確認メール: ' + sent + '件送信しました' + (failed? '（' + failed + '件は送れなかったため、次回また試します）': '') + '。'
+: '自動確認メール: 今回送る対象はありませんでした。';
+} catch (e) {
+console.error(e);
+if (st) st.textContent = '自動確認メールのチェックでエラーがありました。次回また試します。';
+} finally {
+remindAutoRunning = false;
+}
+}
+
+// バックアップ復元
+const BK_LABEL = { admin: 'お客様データ・会計・カルテ', appdata: '設定', reservations: '予約', slots: '予約枠', refs: '予約コード', bmemo: '消し込みメモ', hpres: 'ホットペッパー予約', newlog: '新着', cpages: 'お客様ページ', waitlist: 'キャンセル待ち', kphotos: '写真'};
+let restorePayload = null;
+function renderBackupLast() {
+const el = document.getElementById('bk-last');
+if (!el) return;
+let last = null;
+try { last = localStorage.getItem('rhp_last_backup');} catch (e) {}
+const d = last? new Date(last): null;
+if (!d || isNaN(d)) {
+el.textContent = '⚠️ 最後にバックアップを保存した記録がありません。月に1回ほど保存しておくと安心です。';
+el.className = 'text-xs font-bold text-red-600 mt-3';
+return;
+}
+const days = Math.floor((Date.now() - d.getTime()) / 86400000);
+const label = d.getFullYear() + '/' + (d.getMonth() + 1) + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+if (days > 30) {
+el.textContent = '⚠️ 最後のバックアップは ' + label + '（' + days + '日前）です。そろそろ保存し直すのがおすすめです。';
+el.className = 'text-xs font-bold text-red-600 mt-3';
+} else {
+el.textContent = '最後のバックアップ: ' + label + (days > 0? '（' + days + '日前）': '（今日）');
+el.className = 'text-xs font-bold text-gray-600 mt-3';
+}
+}
+function restoreCountsText(data) {
+return Object.keys(BK_LABEL).filter(n => data && data[n] && typeof data[n] === 'object')
+.map(n => BK_LABEL[n] + ' ' + Object.keys(data[n]).length + '件').join('、');
+}
+async function previewRestoreFile(input) {
+const info = document.getElementById('bk-restore-info');
+const btn = document.getElementById('bk-restore-btn');
+restorePayload = null;
+if (btn) btn.disabled = true;
+const file = input && input.files && input.files[0];
+if (!file) { if (info) info.textContent = ''; return;}
+try {
+const payload = JSON.parse(await file.text());
+if (!payload || payload.app!== 'rhphairdesign' || payload.format!== 1 ||!payload.data || typeof payload.data!== 'object') {
+throw new Error('このお店のバックアップファイルではありません');
+}
+const known = Object.keys(BK_LABEL).filter(n => payload.data[n] && typeof payload.data[n] === 'object' &&!Array.isArray(payload.data[n]));
+if (!known.length) throw new Error('復元できるデータが入っていません');
+restorePayload = payload;
+const created = payload.createdAt? new Date(payload.createdAt): null;
+const when = created &&!isNaN(created)
+? created.getFullYear() + '/' + (created.getMonth() + 1) + '/' + created.getDate() + ' ' + String(created.getHours()).padStart(2, '0') + ':' + String(created.getMinutes()).padStart(2, '0')
+: '日時不明';
+if (info) info.textContent = '保存日時: ' + when + '　内容: ' + restoreCountsText(payload.data) + (payload.data.slots? '': '（予約枠は予約と消し込みから作り直します）');
+if (btn) btn.disabled = false;
+} catch (e) {
+console.error(e);
+if (info) info.textContent = '⚠️ 読み込めませんでした: ' + errText(e);
+}
+}
+async function runRestore() {
+if (!cloud.isAdmin ||!cloud.isAdmin()) { notify('管理者ログインが必要です。'); return;}
+if (!restorePayload) { notify('先にバックアップファイルを選んでください。'); return;}
+if (!cloud.restoreAll) { notify('復元の準備ができていません。ページを再読み込みしてから試してください。'); return;}
+const created = restorePayload.createdAt? new Date(restorePayload.createdAt): null;
+const when = created &&!isNaN(created)? created.toLocaleString('ja-JP'): '日時不明';
+const ok = await askDialog({
+title: 'バックアップで復元しますか？',
+message: '保存日時: ' + when + '\n内容: ' + restoreCountsText(restorePayload.data) + '\n\n現在の予約・カルテ・設定などは、このバックアップの内容で上書きされます（バックアップに無いデータは消えます）。\n心配なときは、先に今の状態のバックアップを保存してください。',
+ok: '復元する'
+});
+if (!ok) return;
+const btn = document.getElementById('bk-restore-btn');
+const st = document.getElementById('bk-restore-status');
+if (btn) btn.disabled = true;
+try {
+const r = await cloud.restoreAll(restorePayload, msg => { if (st) st.textContent = msg;});
+if (st) st.textContent = '復元が完了しました（' + r.total + '件）。画面を再読み込みします…';
+showToast('✅ 復元完了', 'バックアップから復元しました。画面を再読み込みします。');
+setTimeout(() => location.reload(), 2000);
+} catch (e) {
+console.error(e);
+if (st) st.textContent = '⚠️ 復元に失敗しました: ' + errText(e) + '（途中まで進んでいる可能性があります。もう一度同じファイルで復元するか、保存しておいた控えから戻してください）';
+if (btn) btn.disabled = false;
+}
+}
+// バックアップにslots/refsが無い場合に、予約と消し込みメモから作り直す（純粋関数）
+function buildSlotsRefsFromBackup(data) {
+const pad = n => String(n).padStart(2, '0');
+const slots = {}, refs = {};
+let conflicts = 0;
+const reservations = (data && data.reservations) || {};
+Object.keys(reservations).sort().forEach(rid => {
+const r = reservations[rid] || {};
+if (r.ref) refs[r.ref] = { rid};
+let keys = Array.isArray(r.slots)? r.slots.filter(Boolean): [];
+if (!keys.length && r.date && r.time) {
+const m = String(r.time).match(/^(\d{1,2}):(\d{2})$/);
+if (m) {
+const start = (+m[1]) * 60 + (+m[2]), dur = Number(r.dur) || 90;
+for (let t = start; t < start + dur; t += 30) keys.push(r.date + '_' + pad(Math.floor(t / 60)) + pad(t % 60));
+}
+}
+keys.forEach(key => {
+if (slots[key]) { conflicts++; return;}
+const km = String(key).match(/^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})$/);
+slots[key] = { ref: r.ref || rid, kind: 'R', d: r.date || (km? km[1]: ''), t: r.time || (km? km[2] + ':' + km[3]: '')};
+});
+});
+const bmemo = (data && data.bmemo) || {};
+const blocks = Object.keys(bmemo).map(key => {
+const km = String(key).match(/^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})$/);
+if (!km) return null;
+return { key, date: km[1], start: (+km[2]) * 60 + (+km[3]), hhmm: km[2] + km[3], memo: (bmemo[key] && bmemo[key].memo) || ''};
+}).filter(Boolean).sort((a, b) => (a.date + a.memo).localeCompare(b.date + b.memo) || a.start - b.start);
+let prev = null, grp = '', seq = 0;
+blocks.forEach(b => {
+if (!prev || prev.date!== b.date || prev.memo!== b.memo || prev.start + 30!== b.start) {
+seq++;
+grp = 'bk' + b.date.replace(/-/g, '') + b.hhmm + '_' + seq;
+}
+if (slots[b.key]) conflicts++;
+else slots[b.key] = { kind: 'BLOCK', d: b.date, t: b.hhmm.slice(0, 2) + ':' + b.hhmm.slice(2), grp};
+prev = b;
+});
+return { slots, refs, conflicts};
+}
+
+// キャンセル待ち
+let waitItems = [];
+let waitErrorMsg = '';
+const waitDeleteTried = new Set();
+const WAIT_BAND = { any: '指定なし', am: '午前', pm: '午後', eve: '夕方以降'};
+const WAIT_LEAD = { 0: '当日でも可', 1: '前日まで', 3: '3日前まで'};
+function effectiveMenuDur(m) {
+if (!m) return 90;
+let t = Number(m.time) || 0;
+const name = String(m.name || '');
+if (name.includes('カット') && name.includes('カラー')) t = Math.max(t, 180);
+else if (name.includes('カット') &&!name.includes('前髪')) t = Math.max(t, 90);
+return t || 90;
+}
+function renderWaitMenuOptions() {
+const sel = document.getElementById('wl-menu');
+if (!sel) return;
+const cur = sel.value;
+const cats = orderedMenuCats(allMenus.map(m => m.category));
+sel.innerHTML = cats.map(c => '<optgroup label="' + esc(c) + '">' +
+allMenus.filter(m => m.category === c).map(m => '<option value="' + esc(m.id) + '">' + esc(m.name) + '（約' + effectiveMenuDur(m) + '分）</option>').join('') +
+'</optgroup>').join('');
+if (cur && [...sel.options].some(o => o.value === cur)) sel.value = cur;
+const from = document.getElementById('wl-from'), to = document.getElementById('wl-to');
+if (from &&!from.value) from.value = ymd(new Date());
+if (to &&!to.value) to.value = addDaysYmd(ymd(new Date()), 30);
+}
+async function submitWaitlist(e) {
+e.preventDefault();
+const st = document.getElementById('wl-status');
+const btn = document.getElementById('wl-submit');
+const name = document.getElementById('wl-name').value.trim();
+const phone = document.getElementById('wl-phone').value.trim();
+const email = cleanEmail(document.getElementById('wl-email').value);
+const from = document.getElementById('wl-from').value;
+const to = document.getElementById('wl-to').value;
+const band = document.getElementById('wl-band').value;
+const lead = Number(document.getElementById('wl-lead').value) || 0;
+const menu = allMenus.find(m => String(m.id) === document.getElementById('wl-menu').value);
+const note = document.getElementById('wl-note').value.trim();
+const fail = msg => { if (st) { st.textContent = '⚠️ ' + msg; st.className = 'text-xs font-bold text-red-600';}};
+if (!name ||!phone) return fail('お名前とお電話番号を入れてください。');
+if (!email.includes('@')) return fail('メールアドレスをご確認ください。');
+if (!from ||!to || from > to) return fail('希望日の開始と終了をご確認ください。');
+if (to < ymd(new Date())) return fail('希望日が過去になっています。');
+if (daysUntilDate(to, from) > 120) return fail('希望期間は120日以内でお願いします。');
+if (!menu) return fail('希望メニューを選んでください。');
+if (!cloud.waitAdd) return fail('登録の準備ができていません。少し待ってからもう一度お試しください。');
+const id = 'wl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const data = { name, phone, email, from, to, band, lead, menuName: menu.name, menuTime: effectiveMenuDur(menu), note, createdAt: Date.now(), notifiedAt: null};
+if (btn) btn.disabled = true;
+try {
+await cloud.waitAdd(id, data);
+if (st) { st.textContent = '✅ キャンセル待ちに登録しました。空きが出たらお店からご連絡します。'; st.className = 'text-xs font-bold text-emerald-700';}
+document.getElementById('waitlist-form').reset();
+renderWaitMenuOptions();
+} catch (err) {
+console.error(err);
+fail('登録できませんでした。お店側の設定（保存先の許可）が必要な可能性があります。お手数ですが、お電話か公式LINEでご連絡ください。（' + errText(err) + '）');
+} finally {
+if (btn) btn.disabled = false;
+}
+}
+// 空き連続枠（純粋関数）: occupiedStarts は30分枠の開始分
+function freeRunsForDay(dayStart, dayEnd, occupiedStarts) {
+const occ = [...new Set(occupiedStarts || [])].sort((a, b) => a - b);
+const runs = [];
+let cur = dayStart;
+occ.forEach(s => {
+if (s + 30 <= cur) return;
+if (s > cur) runs.push({ start: cur, end: Math.min(s, dayEnd)});
+cur = Math.max(cur, s + 30);
+});
+if (cur < dayEnd) runs.push({ start: cur, end: dayEnd});
+return runs.filter(r => r.end > r.start);
+}
+// 空き枠にメニューが入るかと優先度（純粋関数）。余り0または90分以上=優先、余り30〜60分=後回し
+function classifyWaitFit(runStart, runEnd, dur, band) {
+const bands = { any: [0, 1440], am: [0, 720], pm: [720, 1020], eve: [1020, 1440]};
+const b = bands[band] || bands.any;
+const start = Math.max(runStart, b[0]);
+if (start >= b[1] || start + dur > runEnd) return null;
+const gapBefore = start - runStart;
+const leftover = runEnd - (start + dur);
+const okGap = g => g === 0 || g >= 90;
+return { start, end: start + dur, gapBefore, leftover, priority: okGap(gapBefore) && okGap(leftover)};
+}
+function waitCandidates(item, occupiedByDate) {
+const today = ymd(new Date());
+const nowMin = new Date().getHours() * 60 + new Date().getMinutes();
+const from = item.from < today? today: item.from;
+const dur = Number(item.menuTime) || 90;
+const lead = Number(item.lead) || 0;
+const pri = [], later = [];
+if (!item.to || item.to < today) return { pri, later};
+const span = Math.min(daysUntilDate(item.to, from) || 0, 120);
+for (let i = 0; i <= span; i++) {
+const date = addDaysYmd(from, i);
+if (daysUntilDate(date, today) < lead) continue;
+if (isClosedDay(date)) continue;
+const base = dayTimes(date);
+if (!base.length) continue;
+const dayStart = slotMin(base[0]);
+const dayEnd = customHours(date)? slotMin(base[base.length - 1]) + 30: Math.max(slotMin(base[base.length - 1]) + 30, closeMin(date));
+freeRunsForDay(dayStart, dayEnd, occupiedByDate[date] || []).forEach(run => {
+const fit = classifyWaitFit(run.start, run.end, dur, item.band);
+if (!fit) return;
+if (date === today && fit.start <= nowMin) return;
+const cand = { date, start: fit.start, end: fit.end, leftover: fit.leftover, gapBefore: fit.gapBefore, runStart: run.start, runEnd: run.end};
+(fit.priority? pri: later).push(cand);
+});
+if (pri.length >= 5 && later.length >= 3) break;
+}
+return { pri: pri.slice(0, 5), later: later.slice(0, 3)};
+}
+function waitNotifyText(item, cand) {
+return item.name + ' 様\n\nRHP hair designです。キャンセル待ちでご希望いただいていた枠に空きが出ました。\n\n■ 日時: ' + cand.date + ' ' + toHHMM(cand.start) + '〜' + toHHMM(cand.end) + '\n■ メニュー: ' + item.menuName + '（約' + item.menuTime + '分）\n\nご希望の場合は、このメールへの返信かお電話でお知らせください。先着1名様のため、タイミングにより埋まってしまう場合があります。ご予約はお店からの確定のご連絡で成立します。\n\nご来店を心よりお待ちしております。';
+}
+function renderWaitlistAdmin() {
+const el = document.getElementById('waitlist-admin-list');
+if (!el) return;
+const today = ymd(new Date());
+const occupiedByDate = {};
+Object.keys(state.slots || {}).forEach(key => {
+const m = key.match(/^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})$/);
+if (!m) return;
+(occupiedByDate[m[1]] = occupiedByDate[m[1]] || []).push((+m[2]) * 60 + (+m[3]));
+});
+const items = [...waitItems].sort((a, b) => {
+const ea = a.to < today? 1: 0, eb = b.to < today? 1: 0;
+return ea - eb || (a.createdAt || 0) - (b.createdAt || 0);
+});
+const warn = waitErrorMsg? '<div class="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-bold">⚠️ キャンセル待ちを読み込めませんでした。保存先の設定（Firestoreルール）が必要な可能性があります。（' + esc(waitErrorMsg) + '）</div>': '';
+if (!items.length) { el.innerHTML = warn + '<p class="text-xs text-gray-400 py-3 text-center">キャンセル待ちはありません。</p>'; return;}
+const candBtns = (item, cand, label) => {
+const text = waitNotifyText(item, cand);
+const key = item.id + '|' + cand.date + '|' + cand.start;
+window.__waitCand = window.__waitCand || {};
+window.__waitCand[key] = { itemId: item.id, text};
+const mail = item.email? '<a href="mailto:' + esc(item.email) + '?subject=' + encodeURIComponent('キャンセル待ちの空きのご案内') + '&body=' + encodeURIComponent(text) + '" class="px-2.5 py-1.5 bg-slate-900 text-white font-bold rounded-lg text-[11px]">✉ メールアプリで開く</a>': '';
+return '<div class="flex items-center gap-2 flex-wrap p-2 bg-white border rounded-xl">' +
+'<span class="font-bold text-gray-800">' + label + ' ' + esc(cand.date) + ' ' + toHHMM(cand.start) + '〜' + toHHMM(cand.end) + '</span>' +
+'<span class="text-gray-500">空き ' + toHHMM(cand.runStart) + '〜' + toHHMM(cand.runEnd) + '／余り' + cand.leftover + '分</span>' + mail +
+'<button type="button" class="wl-act px-2.5 py-1.5 bg-amber-500 text-slate-900 font-bold rounded-lg text-[11px] cursor-pointer" data-act="copy" data-key="' + esc(key) + '">文面をコピー</button>' +
+'<button type="button" class="wl-act px-2.5 py-1.5 bg-emerald-600 text-white font-bold rounded-lg text-[11px] cursor-pointer" data-act="notified" data-id="' + esc(item.id) + '" data-key="' + esc(key) + '">通知済みにする</button></div>';
+};
+el.innerHTML = warn + items.map(item => {
+const expired = item.to < today;
+const cands = expired? { pri: [], later: []}: waitCandidates(item, occupiedByDate);
+const created = item.createdAt? new Date(item.createdAt).toLocaleDateString('ja-JP'): '';
+return '<div class="p-3 border rounded-2xl ' + (expired? 'bg-gray-100 opacity-70': 'bg-amber-50/60') + ' text-xs space-y-2">' +
+'<div class="flex justify-between items-start gap-2 flex-wrap"><div class="font-bold text-gray-800 text-sm">' + esc(item.name) + ' 様' +
+(expired? ' <span class="text-[10px] bg-gray-500 text-white px-2 py-0.5 rounded-full">期限切れ</span>': '') +
+(item.notifiedAt? ' <span class="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full">通知済み ' + esc(new Date(item.notifiedAt).toLocaleDateString('ja-JP')) + '</span>': '') +
+'</div><button type="button" class="wl-act px-2.5 py-1 bg-white border border-red-300 text-red-600 font-bold rounded-lg text-[11px] cursor-pointer" data-act="delete" data-id="' + esc(item.id) + '">削除</button></div>' +
+'<div class="text-gray-600">希望: ' + esc(item.from) + '〜' + esc(item.to) + '／' + esc(WAIT_BAND[item.band] || item.band || '指定なし') + '／' + esc(item.menuName || '') + '（約' + (Number(item.menuTime) || 90) + '分）／' + esc(WAIT_LEAD[item.lead] || '当日でも可') + (created? '／登録 ' + esc(created): '') + '</div>' +
+'<div class="text-gray-600">' + (item.phone? '<a class="underline font-bold" href="tel:' + esc(String(item.phone).replace(/[^0-9+]/g, '')) + '">' + esc(item.phone) + '</a>': '') + (item.email? '　' + esc(item.email): '') + (item.note? '<br>メモ: ' + esc(item.note): '') + '</div>' +
+(expired? '<div class="text-gray-500">希望期間を過ぎています。自動削除を試みます。</div>'
+: (cands.pri.length? '<div class="space-y-1.5"><div class="font-bold text-emerald-700">◎ 条件に合う空き</div>' + cands.pri.map(c => candBtns(item, c, '候補')).join('') + '</div>': '<div class="text-gray-500">条件に合う空きはまだありません。</div>') +
+(cands.later.length? '<div class="space-y-1.5"><div class="font-bold text-amber-700">△ 後回し候補（余り30〜60分）</div>' + cands.later.map(c => candBtns(item, c, '候補')).join('') + '</div>': '')) +
+'</div>';
+}).join('');
+el.querySelectorAll('.wl-act').forEach(btn => {
+btn.onclick = async () => {
+const act = btn.dataset.act, id = btn.dataset.id, key = btn.dataset.key;
+if (act === 'copy') {
+const rec = (window.__waitCand || {})[key];
+if (rec) fallbackCopy(rec.text);
+} else if (act === 'notified') {
+try {
+await cloud.waitUpdate(id, { notifiedAt: Date.now(), notifiedFor: key});
+const it = waitItems.find(x => x.id === id);
+if (it) it.notifiedAt = Date.now();
+renderWaitlistAdmin();
+showToast('✅ 通知済みにしました', 'キャンセル待ちを通知済みにしました。');
+} catch (e) { console.error(e); notify('通知済みにできませんでした。（' + errText(e) + '）');}
+} else if (act === 'delete') {
+const it = waitItems.find(x => x.id === id);
+if (!(await askDialog({ title: 'キャンセル待ちを削除しますか？', message: (it? it.name + ' 様の登録を削除します。': ''), ok: '削除する'}))) return;
+try {
+await cloud.waitDel(id);
+waitItems = waitItems.filter(x => x.id!== id);
+renderWaitlistAdmin();
+} catch (e) { console.error(e); notify('削除できませんでした。（' + errText(e) + '）');}
+}
+};
+});
+}
+function maybeDeleteExpiredWait() {
+if (!cloud.isAdmin ||!cloud.isAdmin() ||!cloud.waitDel) return;
+const today = ymd(new Date());
+waitItems.filter(x => x.to && x.to < today &&!waitDeleteTried.has(x.id)).forEach(x => {
+waitDeleteTried.add(x.id);
+cloud.waitDel(x.id).then(() => {
+waitItems = waitItems.filter(y => y.id!== x.id);
+renderWaitlistAdmin();
+}).catch(e => console.warn('expired waitlist delete failed', e));
+});
+}
+
     function syncStateFromCloud() {
       const g = (k, d) => { try { const v = cloud.get(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
       state.customHolidays = g('rhp_custom_holidays_nocoup', []);
@@ -4109,18 +4634,27 @@ function showTab(tabName) {
     cloud.save = (key, val) => setDoc(doc(col(adminKeys.includes(key) ? 'admin' : 'appdata'), key), { value: val, updatedAt: Date.now() });
 
     cloud.backupAll = async (withPhotos, onStep) => {
-      const names = ['admin', 'appdata', 'reservations', 'bmemo', 'hpres', 'newlog', 'cpages'];
+      const names = ['admin', 'appdata', 'reservations', 'slots', 'refs', 'bmemo', 'hpres', 'newlog', 'cpages'];
       if (withPhotos) names.push('kphotos');
       const out = {};
       const counts = {};
-      for (const n of names) {
+      const skipped = [];
+      // 予約枠・予約コード・キャンセル待ちは、保存先の設定が未完了でもバックアップ全体を失敗させない
+      const optional = ['slots', 'refs', 'waitlist'];
+      for (const n of [...names, 'waitlist']) {
         if (onStep) onStep(n);
-        const snap = await getDocs(col(n));
-        out[n] = {};
-        snap.forEach(d => { out[n][d.id] = d.data(); });
-        counts[n] = snap.size;
+        try {
+          const snap = await getDocs(col(n));
+          out[n] = {};
+          snap.forEach(d => { out[n][d.id] = d.data(); });
+          counts[n] = snap.size;
+        } catch (e) {
+          if (!optional.includes(n)) throw e;
+          console.warn(n + ' backup skipped', e);
+          skipped.push(n);
+        }
       }
-      return { out, counts };
+      return { out, counts, skipped };
     };
 
     cloud.photoMove = async (oldKk, newKk) => {
@@ -4131,6 +4665,54 @@ function showTab(tabName) {
       return n;
     };
     cloud.resUpdate = (rid, o) => updateDoc(doc(col('reservations'), rid), o);
+
+    cloud.waitAdd = (id, data) => setDoc(doc(col('waitlist'), id), data);
+    cloud.waitDel = id => deleteDoc(doc(col('waitlist'), id));
+    cloud.waitUpdate = (id, o) => updateDoc(doc(col('waitlist'), id), o);
+
+    // バックアップ復元（管理者のみ）。whitelistのコレクションだけを、バックアップ内容で置き換える
+    cloud.restoreAll = async (payload, onProgress) => {
+      if (!cloud.isAdmin()) throw new Error('管理者ログインが必要です');
+      const data = (payload && payload.data) || {};
+      const ORDER = ['admin', 'appdata', 'reservations', 'bmemo', 'hpres', 'newlog', 'cpages', 'slots', 'refs', 'waitlist', 'kphotos'];
+      const present = ORDER.filter(n => data[n] && typeof data[n] === 'object' && !Array.isArray(data[n]));
+      if (!present.length) throw new Error('復元できるデータが入っていません');
+      // 書き込み前に全件チェック（途中で止まらないように）
+      present.forEach(n => {
+        Object.entries(data[n]).forEach(([id, v]) => {
+          if (!id || id.includes('/')) throw new Error('不正なデータIDがあります（' + n + '）');
+          if (!v || typeof v !== 'object' || Array.isArray(v)) throw new Error('不正なデータがあります（' + n + '/' + id + '）');
+        });
+      });
+      // slots/refsが無い旧バックアップは、予約と消し込みメモから作り直す
+      const rebuilt = (typeof window.buildSlotsRefsFromBackup === 'function')
+        ? window.buildSlotsRefsFromBackup(data)
+        : { slots: {}, refs: {}, conflicts: 0 };
+      const targets = {};
+      present.forEach(n => { targets[n] = data[n]; });
+      if (!targets.slots) targets.slots = rebuilt.slots;
+      if (!targets.refs) targets.refs = rebuilt.refs;
+      const order = ORDER.filter(n => targets[n]);
+      let total = 0;
+      for (const n of order) {
+        if (onProgress) onProgress('復元中… ' + n);
+        const snap = await getDocs(col(n));
+        const keep = new Set(Object.keys(targets[n]));
+        let b = writeBatch(db), c = 0;
+        const flush = async () => { if (c) { await b.commit(); b = writeBatch(db); c = 0; } };
+        for (const d of snap.docs) {
+          if (!keep.has(d.id)) { b.delete(d.ref); c++; if (c >= 400) await flush(); }
+        }
+        for (const [id, v] of Object.entries(targets[n])) {
+          b.set(doc(col(n), id), v); c++; total++;
+          if (c >= 400) await flush();
+        }
+        await flush();
+        if (onProgress) onProgress('復元中… ' + n + ' 完了（' + keep.size + '件）');
+      }
+      return { total, conflicts: rebuilt.conflicts || 0 };
+    };
+
     cloud.login = pw => signInWithEmailAndPassword(auth, ADMIN_EMAIL, pw);
     cloud.isAdmin = () => !!auth.currentUser && auth.currentUser.email === ADMIN_EMAIL;
 
@@ -4213,6 +4795,11 @@ function showTab(tabName) {
         const m = {}; snap.forEach(d => { m[d.id] = d.data(); });
         cloud.setNewlog(m);
       }, err => console.error(err)));
+      unsubs.push(onSnapshot(col('waitlist'), snap => {
+        const a = []; snap.forEach(d => a.push({ ...d.data(), id: d.id }));
+        a.sort((x, y) => (x.createdAt || 0) - (y.createdAt || 0));
+        cloud.setWaitlist(a);
+      }, err => { console.error(err); cloud.setWaitError(errText(err)); }));
       unsubs.push(onSnapshot(col('admin'), snap => {
         snap.forEach(d => { cloud.cache[d.id] = d.data().value; });
         window.refreshApp();
@@ -4229,6 +4816,7 @@ function showTab(tabName) {
       cloud.setReservations([]);
       cloud.setBlockMemos({});
       cloud.setNewlog({});
+      cloud.setWaitlist([]);
       delete cloud.cache['rhp_kartes_nocoup'];
       delete cloud.cache['rhp_products_nocoup']; delete cloud.cache['rhp_visits_nocoup']; delete cloud.cache['rhp_prodgenres_nocoup'];
       window.refreshApp();
