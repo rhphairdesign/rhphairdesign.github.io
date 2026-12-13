@@ -1214,7 +1214,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/12-f）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/13-a）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1960,7 +1960,7 @@ function showTab(tabName) {
         const cell = (cls, sub, click) => `<${click ? 'button type="button" onclick="selectDate(\'' + s + '\')"' : 'div'} class="h-12 border rounded-xl font-bold flex flex-col items-center justify-center ${cls}"><span>${d}</span><span class="text-[9px]">${sub}</span></${click ? 'button' : 'div'}>`;
         if (dt < minD || dt > maxD) html += cell('bg-white text-gray-300 border-transparent', '', false);
         else if (isClosedDay(s)) html += cell('bg-gray-100 text-gray-400', '休業', false);
-        else if (Object.keys(state.slots).filter(k => k.startsWith(s + '_')).length >= dayTimes(s).length) html += cell('bg-gray-100 text-gray-400', '満席', false);
+        else if (!fitFilter(s, selectedDuration(), startOptions(s, selectedDuration())).some(o => isSlotFree(s, o.t, selectedDuration()))) html += cell('bg-gray-100 text-gray-400', '満席', false);
         else html += cell('bg-amber-50 hover:bg-amber-400 border-amber-300 text-gray-800 cursor-pointer', '<span class="text-emerald-600">空あり</span>', true);
       }
       c.innerHTML = html + '</div>';
