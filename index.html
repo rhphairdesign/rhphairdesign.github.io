@@ -159,6 +159,37 @@
     #menu-genre-modal, #prod-genre-modal { position: fixed; inset: 0; z-index: 69; background: rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center; padding: 16px; }
     #menu-genre-modal.hidden, #prod-genre-modal.hidden { display: none; }
     @media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
+    /* ---- 12/13-c おすすめセットカード ---- */
+    .setwrap { margin-bottom: 20px; }
+    .setwrap h4.set-h { font-size: 15px; font-weight: 500; letter-spacing: .12em; margin: 2px 0 4px; }
+    .setwrap .set-sub { font-size: 12px; color: #6d6a63; margin-bottom: 12px; }
+    .setcard { border: 1px solid #d2cec5; background: #fff; padding: 16px; margin-bottom: 12px; }
+    .setcard.on { border-color: #3f5c4e; background: #e6eee9; box-shadow: inset 0 0 0 1px #3f5c4e; }
+    .settags { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .settags span { background: #2a2927; color: #fff; font-size: 11px; font-weight: 700; padding: 3px 9px; letter-spacing: .06em; }
+    .settags span.set-on-badge { background: #3f5c4e; }
+    .setcard b.set-name { display: block; font-weight: 500; font-size: 16px; line-height: 1.6; letter-spacing: .04em; }
+    .setcard em.set-desc { display: block; font-style: normal; font-size: 13px; line-height: 1.7; color: #6d6a63; margin-top: 4px; }
+    .set-meta { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: 10px; }
+    .set-time { font-size: 12px; color: #6d6a63; white-space: nowrap; }
+    .set-pricebox { text-align: right; }
+    .set-reg { display: block; font-size: 12px; color: #6d6a63; }
+    .set-reg s { text-decoration: line-through; }
+    .set-price { font: 500 22px/1.3 'Jost','Zen Kaku Gothic New',sans-serif; color: #c0392b; white-space: nowrap; }
+    .set-save { display: block; font-size: 11px; font-weight: 700; color: #c0392b; }
+    .set-btns { display: grid; gap: 8px; margin-top: 12px; }
+    .set-btn-main { width: 100%; padding: 13px; background: #1f1e1c; color: #fff; font-weight: 700; font-size: 14px; letter-spacing: .1em; cursor: pointer; border: 1px solid #1f1e1c; }
+    .set-btn-main:hover { background: #3a3936; }
+    .set-btn-sub { width: 100%; padding: 12px; background: #fff; color: #1f1e1c; font-weight: 700; font-size: 14px; letter-spacing: .1em; cursor: pointer; border: 1px solid #1f1e1c; }
+    .set-btn-sub:hover { background: #ece9e1; }
+    .set-btn-sub.added { background: #e6eee9; border-color: #3f5c4e; color: #3f5c4e; }
+    .set-chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}.set-chip{padding:6px 12px;border-radius:999px;border:1px solid #d6c9b8;background:#fff;color:#555;font-size:12px;font-weight:bold;cursor:pointer}.set-chip.on{background:#222;color:#f5c542;border-color:#222}.set-breakdown{font-size:11px;color:#888;margin-bottom:2px}
+    /* ---- 12/13-d おすすめセット/通常メニュー切り替え ---- */
+    .menu-view-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    .menu-view-btn { position: relative; padding: 14px 8px; background: #fff; color: #1f1e1c; font-weight: 700; font-size: 15px; letter-spacing: .08em; cursor: pointer; border: 1px solid #1f1e1c; }
+    .menu-view-btn.on { background: #1f1e1c; color: #fff; }
+    .menu-view-badge { display: inline-block; min-width: 20px; margin-left: 6px; padding: 1px 6px; border-radius: 999px; background: #c0392b; color: #fff; font-size: 11px; line-height: 1.5; vertical-align: 1px; }
+    .menu-view-badge:empty { display: none; }
     .mfm-card { background: #fff; width: 100%; max-width: 440px; max-height: 92vh; overflow-y: auto; padding: 20px; border-radius: 2px; }
   </style>
 <style>*, ::before, ::after{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }::backdrop{--tw-border-spacing-x:0;--tw-border-spacing-y:0;--tw-translate-x:0;--tw-translate-y:0;--tw-rotate:0;--tw-skew-x:0;--tw-skew-y:0;--tw-scale-x:1;--tw-scale-y:1;--tw-pan-x: ;--tw-pan-y: ;--tw-pinch-zoom: ;--tw-scroll-snap-strictness:proximity;--tw-gradient-from-position: ;--tw-gradient-via-position: ;--tw-gradient-to-position: ;--tw-ordinal: ;--tw-slashed-zero: ;--tw-numeric-figure: ;--tw-numeric-spacing: ;--tw-numeric-fraction: ;--tw-ring-inset: ;--tw-ring-offset-width:0px;--tw-ring-offset-color:#fff;--tw-ring-color:rgb(59 130 246 / 0.5);--tw-ring-offset-shadow:0 0 #0000;--tw-ring-shadow:0 0 #0000;--tw-shadow:0 0 #0000;--tw-shadow-colored:0 0 #0000;--tw-blur: ;--tw-brightness: ;--tw-contrast: ;--tw-grayscale: ;--tw-hue-rotate: ;--tw-invert: ;--tw-saturate: ;--tw-sepia: ;--tw-drop-shadow: ;--tw-backdrop-blur: ;--tw-backdrop-brightness: ;--tw-backdrop-contrast: ;--tw-backdrop-grayscale: ;--tw-backdrop-hue-rotate: ;--tw-backdrop-invert: ;--tw-backdrop-opacity: ;--tw-backdrop-saturate: ;--tw-backdrop-sepia: ;--tw-contain-size: ;--tw-contain-layout: ;--tw-contain-paint: ;--tw-contain-style: }/* ! tailwindcss v3.4.17 | MIT License | https://tailwindcss.com */*,::after,::before{box-sizing:border-box;border-width:0;border-style:solid;border-color:#e5e7eb}::after,::before{--tw-content:''}:host,html{line-height:1.5;-webkit-text-size-adjust:100%;-moz-tab-size:4;tab-size:4;font-family:ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";font-feature-settings:normal;font-variation-settings:normal;-webkit-tap-highlight-color:transparent}body{margin:0;line-height:inherit}hr{height:0;color:inherit;border-top-width:1px}abbr:where([title]){-webkit-text-decoration:underline dotted;text-decoration:underline dotted}h1,h2,h3,h4,h5,h6{font-size:inherit;font-weight:inherit}a{color:inherit;text-decoration:inherit}b,strong{font-weight:bolder}code,kbd,pre,samp{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;font-feature-settings:normal;font-variation-settings:normal;font-size:1em}small{font-size:80%}sub,sup{font-size:75%;line-height:0;position:relative;vertical-align:baseline}sub{bottom:-.25em}sup{top:-.5em}table{text-indent:0;border-color:inherit;border-collapse:collapse}button,input,optgroup,select,textarea{font-family:inherit;font-feature-settings:inherit;font-variation-settings:inherit;font-size:100%;font-weight:inherit;line-height:inherit;letter-spacing:inherit;color:inherit;margin:0;padding:0}button,select{text-transform:none}button,input:where([type=button]),input:where([type=reset]),input:where([type=submit]){-webkit-appearance:button;background-color:transparent;background-image:none}:-moz-focusring{outline:auto}:-moz-ui-invalid{box-shadow:none}progress{vertical-align:baseline}::-webkit-inner-spin-button,::-webkit-outer-spin-button{height:auto}[type=search]{-webkit-appearance:textfield;outline-offset:-2px}::-webkit-search-decoration{-webkit-appearance:none}::-webkit-file-upload-button{-webkit-appearance:button;font:inherit}summary{display:list-item}blockquote,dd,dl,figure,h1,h2,h3,h4,h5,h6,hr,p,pre{margin:0}fieldset{margin:0;padding:0}legend{padding:0}menu,ol,ul{list-style:none;margin:0;padding:0}dialog{padding:0}textarea{resize:vertical}input::placeholder,textarea::placeholder{opacity:1;color:#9ca3af}[role=button],button{cursor:pointer}:disabled{cursor:default}audio,canvas,embed,iframe,img,object,svg,video{display:block;vertical-align:middle}img,video{max-width:100%;height:auto}[hidden]:where(:not([hidden=until-found])){display:none}.fixed{position:fixed}.absolute{position:absolute}.relative{position:relative}.sticky{position:sticky}.inset-0{inset:0px}.left-3{left:0.75rem}.top-0{top:0px}.top-2\.5{top:0.625rem}.z-10{z-index:10}.z-40{z-index:40}.z-50{z-index:50}.col-span-2{grid-column:span 2 / span 2}.mx-auto{margin-left:auto;margin-right:auto}.mb-1{margin-bottom:0.25rem}.mb-2{margin-bottom:0.5rem}.mb-3{margin-bottom:0.75rem}.mb-4{margin-bottom:1rem}.mb-5{margin-bottom:1.25rem}.mb-6{margin-bottom:1.5rem}.mt-0\.5{margin-top:0.125rem}.mt-1{margin-top:0.25rem}.mt-2{margin-top:0.5rem}.mt-4{margin-top:1rem}.mt-6{margin-top:1.5rem}.ml-1{margin-left:0.25rem}.block{display:block}.inline-block{display:inline-block}.flex{display:flex}.inline-flex{display:inline-flex}.grid{display:grid}.hidden{display:none}.h-10{height:2.5rem}.h-12{height:3rem}.h-4{height:1rem}.h-6{height:1.5rem}.max-h-48{max-height:12rem}.max-h-80{max-height:20rem}.max-h-\[90vh\]{max-height:90vh}.min-h-screen{min-height:100vh}.w-10{width:2.5rem}.w-12{width:3rem}.w-4{width:1rem}.w-6{width:1.5rem}.w-full{width:100%}.max-w-3xl{max-width:48rem}.max-w-lg{max-width:32rem}.max-w-md{max-width:28rem}.max-w-sm{max-width:24rem}.flex-1{flex:1 1 0%}.cursor-not-allowed{cursor:not-allowed}.cursor-pointer{cursor:pointer}.grid-cols-2{grid-template-columns:repeat(2, minmax(0, 1fr))}.grid-cols-3{grid-template-columns:repeat(3, minmax(0, 1fr))}.flex-wrap{flex-wrap:wrap}.items-start{align-items:flex-start}.items-center{align-items:center}.justify-center{justify-content:center}.justify-between{justify-content:space-between}.gap-1{gap:0.25rem}.gap-1\.5{gap:0.375rem}.gap-2{gap:0.5rem}.gap-3{gap:0.75rem}.space-y-2 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.5rem * var(--tw-space-y-reverse))}.space-y-3 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(0.75rem * var(--tw-space-y-reverse))}.space-y-4 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1rem * var(--tw-space-y-reverse))}.space-y-6 > :not([hidden]) ~ :not([hidden]){--tw-space-y-reverse:0;margin-top:calc(1.5rem * calc(1 - var(--tw-space-y-reverse)));margin-bottom:calc(1.5rem * var(--tw-space-y-reverse))}.overflow-hidden{overflow:hidden}.overflow-x-auto{overflow-x:auto}.overflow-y-auto{overflow-y:auto}.whitespace-pre-wrap{white-space:pre-wrap}.rounded{border-radius:0.25rem}.rounded-2xl{border-radius:1rem}.rounded-3xl{border-radius:1.5rem}.rounded-full{border-radius:9999px}.rounded-lg{border-radius:0.5rem}.rounded-xl{border-radius:0.75rem}.rounded-md{border-radius:0.375rem}.border{border-width:1px}.border-2{border-width:2px}.border-b{border-bottom-width:1px}.border-t{border-top-width:1px}.border-amber-200{--tw-border-opacity:1;border-color:rgb(253 230 138 / var(--tw-border-opacity, 1))}.border-amber-300{--tw-border-opacity:1;border-color:rgb(252 211 77 / var(--tw-border-opacity, 1))}.border-amber-400{--tw-border-opacity:1;border-color:rgb(251 191 36 / var(--tw-border-opacity, 1))}.border-amber-500\/40{border-color:rgb(245 158 11 / 0.4)}.border-blue-200{--tw-border-opacity:1;border-color:rgb(191 219 254 / var(--tw-border-opacity, 1))}.border-emerald-200{--tw-border-opacity:1;border-color:rgb(167 243 208 / var(--tw-border-opacity, 1))}.border-gray-200{--tw-border-opacity:1;border-color:rgb(229 231 235 / var(--tw-border-opacity, 1))}.border-slate-700{--tw-border-opacity:1;border-color:rgb(51 65 85 / var(--tw-border-opacity, 1))}.bg-amber-50{--tw-bg-opacity:1;background-color:rgb(255 251 235 / var(--tw-bg-opacity, 1))}.bg-amber-50\/50{background-color:rgb(255 251 235 / 0.5)}.bg-amber-50\/70{background-color:rgb(255 251 235 / 0.7)}.bg-amber-500{--tw-bg-opacity:1;background-color:rgb(245 158 11 / var(--tw-bg-opacity, 1))}.bg-amber-500\/20{background-color:rgb(245 158 11 / 0.2)}.bg-blue-50{--tw-bg-opacity:1;background-color:rgb(239 246 255 / var(--tw-bg-opacity, 1))}.bg-emerald-100{--tw-bg-opacity:1;background-color:rgb(209 250 229 / var(--tw-bg-opacity, 1))}.bg-emerald-50{--tw-bg-opacity:1;background-color:rgb(236 253 245 / var(--tw-bg-opacity, 1))}.bg-emerald-500{--tw-bg-opacity:1;background-color:rgb(16 185 129 / var(--tw-bg-opacity, 1))}.bg-gray-100{--tw-bg-opacity:1;background-color:rgb(243 244 246 / var(--tw-bg-opacity, 1))}.bg-gray-200{--tw-bg-opacity:1;background-color:rgb(229 231 235 / var(--tw-bg-opacity, 1))}.bg-gray-50{--tw-bg-opacity:1;background-color:rgb(249 250 251 / var(--tw-bg-opacity, 1))}.bg-red-100{--tw-bg-opacity:1;background-color:rgb(254 226 226 / var(--tw-bg-opacity, 1))}.bg-slate-50{--tw-bg-opacity:1;background-color:rgb(248 250 252 / var(--tw-bg-opacity, 1))}.bg-slate-800{--tw-bg-opacity:1;background-color:rgb(30 41 59 / var(--tw-bg-opacity, 1))}.bg-slate-900{--tw-bg-opacity:1;background-color:rgb(15 23 42 / var(--tw-bg-opacity, 1))}.bg-white{--tw-bg-opacity:1;background-color:rgb(255 255 255 / var(--tw-bg-opacity, 1))}.bg-amber-100{--tw-bg-opacity:1;background-color:rgb(254 243 199 / var(--tw-bg-opacity, 1))}.bg-red-500{--tw-bg-opacity:1;background-color:rgb(239 68 68 / var(--tw-bg-opacity, 1))}.bg-gradient-to-br{background-image:linear-gradient(to bottom right, var(--tw-gradient-stops))}.bg-gradient-to-r{background-image:linear-gradient(to right, var(--tw-gradient-stops))}.from-amber-400{--tw-gradient-from:#fbbf24 var(--tw-gradient-from-position);--tw-gradient-to:rgb(251 191 36 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.from-purple-500{--tw-gradient-from:#a855f7 var(--tw-gradient-from-position);--tw-gradient-to:rgb(168 85 247 / 0) var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), var(--tw-gradient-to)}.via-pink-500{--tw-gradient-to:rgb(236 72 153 / 0)  var(--tw-gradient-to-position);--tw-gradient-stops:var(--tw-gradient-from), #ec4899 var(--tw-gradient-via-position), var(--tw-gradient-to)}.to-amber-500{--tw-gradient-to:#f59e0b var(--tw-gradient-to-position)}.to-amber-600{--tw-gradient-to:#d97706 var(--tw-gradient-to-position)}.p-2\.5{padding:0.625rem}.p-3{padding:0.75rem}.p-3\.5{padding:0.875rem}.p-4{padding:1rem}.p-5{padding:1.25rem}.p-6{padding:1.5rem}.px-2{padding-left:0.5rem;padding-right:0.5rem}.px-2\.5{padding-left:0.625rem;padding-right:0.625rem}.px-3{padding-left:0.75rem;padding-right:0.75rem}.px-4{padding-left:1rem;padding-right:1rem}.py-0\.5{padding-top:0.125rem;padding-bottom:0.125rem}.py-1{padding-top:0.25rem;padding-bottom:0.25rem}.py-1\.5{padding-top:0.375rem;padding-bottom:0.375rem}.py-2{padding-top:0.5rem;padding-bottom:0.5rem}.py-2\.5{padding-top:0.625rem;padding-bottom:0.625rem}.py-3{padding-top:0.75rem;padding-bottom:0.75rem}.py-3\.5{padding-top:0.875rem;padding-bottom:0.875rem}.py-4{padding-top:1rem;padding-bottom:1rem}.px-3\.5{padding-left:0.875rem;padding-right:0.875rem}.pb-12{padding-bottom:3rem}.pb-2{padding-bottom:0.5rem}.pb-3{padding-bottom:0.75rem}.pb-4{padding-bottom:1rem}.pl-8{padding-left:2rem}.pr-1{padding-right:0.25rem}.pr-3{padding-right:0.75rem}.pt-2{padding-top:0.5rem}.pt-4{padding-top:1rem}.text-center{text-align:center}.text-right{text-align:right}.font-mono{font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace}.text-2xl{font-size:1.5rem;line-height:2rem}.text-\[10px\]{font-size:10px}.text-\[11px\]{font-size:11px}.text-base{font-size:1rem;line-height:1.5rem}.text-lg{font-size:1.125rem;line-height:1.75rem}.text-sm{font-size:0.875rem;line-height:1.25rem}.text-xl{font-size:1.25rem;line-height:1.75rem}.text-xs{font-size:0.75rem;line-height:1rem}.font-bold{font-weight:700}.font-medium{font-weight:500}.font-normal{font-weight:400}.leading-relaxed{line-height:1.625}.tracking-wider{letter-spacing:0.05em}.tracking-widest{letter-spacing:0.1em}.text-amber-300{--tw-text-opacity:1;color:rgb(252 211 77 / var(--tw-text-opacity, 1))}.text-amber-400{--tw-text-opacity:1;color:rgb(251 191 36 / var(--tw-text-opacity, 1))}.text-amber-500{--tw-text-opacity:1;color:rgb(245 158 11 / var(--tw-text-opacity, 1))}.text-amber-600{--tw-text-opacity:1;color:rgb(217 119 6 / var(--tw-text-opacity, 1))}.text-amber-700{--tw-text-opacity:1;color:rgb(180 83 9 / var(--tw-text-opacity, 1))}.text-amber-900{--tw-text-opacity:1;color:rgb(120 53 15 / var(--tw-text-opacity, 1))}.text-blue-700{--tw-text-opacity:1;color:rgb(29 78 216 / var(--tw-text-opacity, 1))}.text-emerald-500{--tw-text-opacity:1;color:rgb(16 185 129 / var(--tw-text-opacity, 1))}.text-emerald-700{--tw-text-opacity:1;color:rgb(4 120 87 / var(--tw-text-opacity, 1))}.text-gray-400{--tw-text-opacity:1;color:rgb(156 163 175 / var(--tw-text-opacity, 1))}.text-gray-500{--tw-text-opacity:1;color:rgb(107 114 128 / var(--tw-text-opacity, 1))}.text-gray-600{--tw-text-opacity:1;color:rgb(75 85 99 / var(--tw-text-opacity, 1))}.text-gray-700{--tw-text-opacity:1;color:rgb(55 65 81 / var(--tw-text-opacity, 1))}.text-gray-800{--tw-text-opacity:1;color:rgb(31 41 55 / var(--tw-text-opacity, 1))}.text-red-400{--tw-text-opacity:1;color:rgb(248 113 113 / var(--tw-text-opacity, 1))}.text-red-500{--tw-text-opacity:1;color:rgb(239 68 68 / var(--tw-text-opacity, 1))}.text-red-600{--tw-text-opacity:1;color:rgb(220 38 38 / var(--tw-text-opacity, 1))}.text-slate-300{--tw-text-opacity:1;color:rgb(203 213 225 / var(--tw-text-opacity, 1))}.text-slate-400{--tw-text-opacity:1;color:rgb(148 163 184 / var(--tw-text-opacity, 1))}.text-slate-900{--tw-text-opacity:1;color:rgb(15 23 42 / var(--tw-text-opacity, 1))}.text-white{--tw-text-opacity:1;color:rgb(255 255 255 / var(--tw-text-opacity, 1))}.underline{-webkit-text-decoration-line:underline;text-decoration-line:underline}.accent-amber-500{accent-color:#f59e0b}.shadow{--tw-shadow:0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 1px 3px 0 var(--tw-shadow-color), 0 1px 2px -1px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-2xl{--tw-shadow:0 25px 50px -12px rgb(0 0 0 / 0.25);--tw-shadow-colored:0 25px 50px -12px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-md{--tw-shadow:0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);--tw-shadow-colored:0 4px 6px -1px var(--tw-shadow-color), 0 2px 4px -2px var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.shadow-sm{--tw-shadow:0 1px 2px 0 rgb(0 0 0 / 0.05);--tw-shadow-colored:0 1px 2px 0 var(--tw-shadow-color);box-shadow:var(--tw-ring-offset-shadow, 0 0 #0000), var(--tw-ring-shadow, 0 0 #0000), var(--tw-shadow)}.transition{transition-property:color, background-color, border-color, fill, stroke, opacity, box-shadow, transform, filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter;transition-property:color, background-color, border-color, text-decoration-color, fill, stroke, opacity, box-shadow, transform, filter, backdrop-filter, -webkit-text-decoration-color, -webkit-backdrop-filter;transition-timing-function:cubic-bezier(0.4, 0, 0.2, 1);transition-duration:150ms}.hover\:border-amber-300:hover{--tw-border-opacity:1;border-color:rgb(252 211 77 / var(--tw-border-opacity, 1))}.hover\:bg-amber-400:hover{--tw-bg-opacity:1;background-color:rgb(251 191 36 / var(--tw-bg-opacity, 1))}.hover\:bg-amber-600:hover{--tw-bg-opacity:1;background-color:rgb(217 119 6 / var(--tw-bg-opacity, 1))}.hover\:bg-emerald-600:hover{--tw-bg-opacity:1;background-color:rgb(5 150 105 / var(--tw-bg-opacity, 1))}.hover\:bg-gray-100:hover{--tw-bg-opacity:1;background-color:rgb(243 244 246 / var(--tw-bg-opacity, 1))}.hover\:bg-red-200:hover{--tw-bg-opacity:1;background-color:rgb(254 202 202 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-700:hover{--tw-bg-opacity:1;background-color:rgb(51 65 85 / var(--tw-bg-opacity, 1))}.hover\:bg-slate-800:hover{--tw-bg-opacity:1;background-color:rgb(30 41 59 / var(--tw-bg-opacity, 1))}.hover\:bg-gray-200:hover{--tw-bg-opacity:1;background-color:rgb(229 231 235 / var(--tw-bg-opacity, 1))}.hover\:text-gray-600:hover{--tw-text-opacity:1;color:rgb(75 85 99 / var(--tw-text-opacity, 1))}</style></head>
@@ -229,6 +260,16 @@
           </h3>
         </div>
 
+        <!-- おすすめセット／通常メニュー切り替え -->
+        <div class="menu-view-toggle" role="tablist" aria-label="メニュー表示の切り替え">
+          <button type="button" id="menu-view-set-btn" class="menu-view-btn on" role="tab" aria-selected="true" onclick="setMenuView('set')">セットクーポン<span id="menu-view-set-badge" class="menu-view-badge"></span></button>
+          <button type="button" id="menu-view-normal-btn" class="menu-view-btn" role="tab" aria-selected="false" onclick="setMenuView('normal')">単品メニュー<span id="menu-view-normal-badge" class="menu-view-badge"></span></button>
+        </div>
+
+        <!-- おすすめセット -->
+        <div id="set-menu-container"></div>
+
+        <div id="normal-menu-wrap" style="display:none">
         <!-- カテゴリタブ -->
         <div id="menu-category-tabs" class="flex flex-wrap gap-2 mb-4 pb-3 border-b overflow-x-auto">
         <button type="button" onclick="selectCategory('すべて')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition bg-amber-500 text-slate-900 shadow cursor-pointer">
@@ -711,6 +752,18 @@
               ¥3,900
             </div>
           </div>
+        </div>
+
+        </div>
+
+        <!-- ファミリー予約（同日同時・2人目以降カット60分） -->
+        <div class="mt-4 p-4 rounded-2xl border border-emerald-200 bg-emerald-50/60">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-sm font-bold text-emerald-900">家族で一緒に予約する</div>
+            <button type="button" onclick="addFamilyMember()" class="px-3 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl cursor-pointer">＋ 家族を追加</button>
+          </div>
+          <p class="text-[11px] text-emerald-800 mt-1">同じ日・同じ開始時間でまとめて確保します。家族のカットは60分で計算します。小学生カットは簡易シャンプーブロー付きです。</p>
+          <div id="family-members" class="space-y-3 mt-3"></div>
         </div>
 
         <!-- 小計・時間合計 -->
@@ -1214,7 +1267,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/13-b）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/13-n）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1342,6 +1395,11 @@
               <input type="text" id="menu-form-desc" placeholder="メニューの説明を入力" class="w-full p-2.5 border rounded-xl bg-gray-50">
             </div>
             <label class="flex items-center gap-2 p-2.5 border rounded-xl bg-gray-50 cursor-pointer"><input type="checkbox" id="menu-form-rec" class="w-5 h-5 accent-rose-500"> <span class="font-bold text-gray-600">おすすめ（お客様の画面に「★おすすめ」の印が出ます）</span></label>
+            <label class="flex items-center gap-2 p-2.5 border rounded-xl bg-gray-50 cursor-pointer"><input type="checkbox" id="menu-form-set" class="w-5 h-5 accent-rose-500"> <span class="font-bold text-gray-700">人気メニューに表示する</span></label>
+            <div>
+              <label class="block font-bold text-gray-600 mb-1">通常価格 (円・任意／セットの打ち消し表示用)</label>
+              <input type="number" id="menu-form-regular" placeholder="例: 17300（空欄なら表示なし）" class="w-full p-2.5 border rounded-xl bg-gray-50">
+            </div>
             <div class="flex gap-2">
               <button type="submit" id="menu-form-submit-btn" class="flex-1 py-3 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl shadow transition cursor-pointer">
                 ＋ メニューを追加する
@@ -1552,6 +1610,8 @@
     };
     const initialMenus = [
       { id: 1, category: "カット", name: "カット", price: 5900, time: 90, desc: "カット単品メニュー" },
+      { id: 31, category: "カット", name: "小学生カット", price: 3900, time: 90, desc: "簡易シャンプーブロー付き" },
+      { id: 32, category: "カット", name: "中高生カット", price: 4900, time: 90, desc: "中学生・高校生のカット" },
       { id: 2, category: "カット", name: "カット＋マイクロバブル＋炭酸スパ", price: 7900, time: 90, desc: "カット＋マイクロバブル＋スパ" },
       { id: 3, category: "カット", name: "カット＋マイクロバブル＋リンケージトリートメント", price: 8900, time: 90, desc: "カット＋クレンジング＋トリートメントになります" },
       { id: 4, category: "カット", name: "カット＋マイクロバブル＋リンケージトリートメント＋炭酸スパ", price: 10400, time: 90, desc: "カット＋クレンジング＋炭酸スパ＋トリートメントになります" },
@@ -1564,7 +1624,7 @@
       { id: 11, category: "カラー", name: "カラー＋マイクロバブル＋リンケージトリートメント", price: 12400, time: 150, desc: "ブリーチを使う場合は+1100円から2200円" },
       { id: 12, category: "カラー", name: "カラー＋炭酸ヘッドスパ＋リンケージバブルトリートメント＋マイクロバブル", price: 13900, time: 150, desc: "ブリーチを使う場合は+1100円から2200円" },
       { id: 13, category: "カラー", name: "リタッチカラー(SB込み) ＋炭酸スパ＋マイクロバブル", price: 9900, time: 120, desc: "リタッチカラー マイクロバブル 炭酸スパになります！およそ3cm目安とさせていただきます！" },
-      { id: 14, category: "カラー", name: "リタッチカラー ＋リンケージトリートメント ＋マイクロバブル", price: 11400, time: 150, desc: "リタッチカラー リンケージトリートメント マイクロバブル 炭酸スパ +660でホームケア" },
+      { id: 14, category: "カラー", name: "リタッチカラー ＋リンケージトリートメント ＋マイクロバブル", price: 11400, time: 150, desc: "リタッチカラー リンケージトリートメント マイクロバブル +660でホームケア" },
       { id: 15, category: "カラー", name: "カット＋カラー＋炭酸ヘッドスパ＋マイクロバブル", price: 13900, time: 180, desc: "ダブルカラー特殊カラーは除きます +2000円でリンケージ +660円ホームケア" },
       { id: 16, category: "カラー", name: "カット＋カラー＋リンケージトリートメント＋マイクロバブル", price: 15400, time: 180, desc: "ダブルカラー等は除きます ＋1500円で炭酸ヘッドスパ" },
       { id: 17, category: "カラー", name: "カット＋カラー＋炭酸ヘッドスパ＋リンケージトリートメント＋マイクロバブル", price: 16900, time: 180, desc: "フルフルコースメニュー" },
@@ -1769,6 +1829,10 @@ function showTab(tabName) {
       } else {
         allMenus = [...initialMenus];
       }
+      // 小学生/中高生カットを単品カット枠に補う（保存済みメニューにも追加）
+      [{ id: 31, category: "カット", name: "小学生カット", price: 3900, time: 90, desc: "簡易シャンプーブロー付き" },
+       { id: 32, category: "カット", name: "中高生カット", price: 4900, time: 90, desc: "中学生・高校生のカット" }]
+        .forEach(km => { const ex = allMenus.find(m => m.name === km.name); if (ex) { ex.time = 90; } else { const idx = allMenus.findIndex(m => m.name === 'カット'); allMenus.splice(idx >= 0 ? idx + 1 : allMenus.length, 0, km); } });
 
       loadMenuGenres();
       applyHeroSettings();
@@ -1846,6 +1910,124 @@ function showTab(tabName) {
       showToast('✅ 更新完了', 'トップ画面の文章を保存しました！');
     }
 
+    // ---- おすすめセット（12/13-c）: 既存メニューをそのまま使う。setShow/regularPrice は任意フィールド ----
+    function menuTags(m) {
+      const name = String((m && m.name) || '');
+      const rules = [['カット', 'カット'], ['カラー', 'カラー'], ['パーマ', 'パーマ'], ['縮毛矯正', '縮毛矯正'], ['トリートメント', 'トリートメント'], ['リンケージ', 'トリートメント'], ['スパ', 'スパ'], ['マイクロバブル', 'マイクロバブル']];
+      const found = [];
+      rules.forEach(([key, tag]) => { const i = name.indexOf(key); if (i >= 0 && !found.some(f => f.tag === tag)) found.push({ i, tag }); });
+      return found.sort((a, b) => a.i - b.i).slice(0, 3).map(f => f.tag);
+    }
+    // ---- セットクーポン/単品判定（12/13-e）: 名前の「＋」で区別。setShow は人気メニュー表示 ----
+    const POPULAR_SET_IDS = [15, 2, 6, 10, 19, 25, 3, 5];
+    function isSetMenu(m) { return /[＋+]/.test(String((m && m.name) || '')); }
+    function isPopularSet(m) { return isSetMenu(m) && (m.setShow === true || (m.setShow === undefined && POPULAR_SET_IDS.includes(m.id))); }
+    function setMenus(list) { return (list || []).filter(isSetMenu); }
+    function applySetSelection(ids, id, mode) {
+      if (mode === 'only') return [id];
+      return ids.includes(id) ? [...ids] : [...ids, id];
+    }
+    // 部品価格（追加価格ベース）: マイクロバブル1100 / スパ1500 / ツボ押し3700(1500+2200) / 頭皮用トリートメント+シャンプー1100
+    function setComponents(m) {
+      const name = String((m && m.name) || '');
+      if (name.includes('頭皮ケア')) return [['カット', 5900], ['頭皮用トリートメント＋シャンプー', 1100], ['マイクロバブル', 1100], ['炭酸スパ', 1500]];
+      if (name.includes('リラクゼーション')) return [['カット', 5900], ['炭酸スパ', 1500], ['ツボ押し', 3700], ['マイクロバブル', 1100]];
+      const hasColor = /カラー/.test(name);
+      const parts = [];
+      name.split(/[＋+]/).map(t => t.trim()).forEach(t => {
+        if (t === 'カット') parts.push(['カット', 5900]);
+        else if (/リタッチ/.test(t)) parts.push(['リタッチカラー（マイクロバブル込）', 8900]);
+        else if (/カラー/.test(t)) parts.push(['カラー（マイクロバブル込）', 9400]);
+        else if (/パーマ/.test(t)) parts.push(['パーマ', 8900]);
+        else if (/縮毛矯正/.test(t)) parts.push(['縮毛矯正', 17900]);
+        else if (/マイクロバブル/.test(t)) { if (!hasColor) parts.push(['マイクロバブル', 1100]); }
+        else if (/リンケージ|トリートメント/.test(t)) parts.push(['リンケージトリートメント', 4400]);
+        else if (/ツボ押し/.test(t)) parts.push(['ツボ押し', 3700]);
+        else if (/スパ/.test(t)) parts.push(['炭酸スパ', 1500]);
+      });
+      return parts;
+    }
+    function setPriceHtml(m) {
+      const price = Number(m.price) || 0;
+      const parts = setComponents(m);
+      const autoTotal = parts.reduce((a, x) => a + x[1], 0);
+      const reg = (Number(m.regularPrice) || 0) > price ? Number(m.regularPrice) : autoTotal;
+      const main = '<span class="set-price">¥' + price.toLocaleString() + '</span>';
+      const breakdown = parts.length ? '<div class="set-breakdown">' + parts.map(x => esc(x[0]) + ' ¥' + x[1].toLocaleString()).join(' ＋ ') + '</div>' : '';
+      if (reg > price) return breakdown + '<span class="set-reg">通常 <s>¥' + reg.toLocaleString() + '</s></span>' + main + '<span class="set-save">セットで ¥' + (reg - price).toLocaleString() + ' お得</span>';
+      return breakdown + main;
+    }
+    let setFilter = 'popular';
+    function setFilterMatch(m, f) {
+      const name = String((m && m.name) || '');
+      if (f === 'popular') return isPopularSet(m);
+      if (f === 'cut') return name.includes('カット') && !/カラー|パーマ|縮毛矯正/.test(name);
+      if (f === 'color') return /カラー/.test(name);
+      if (f === 'perm') return /パーマ/.test(name);
+      if (f === 'straight') return /縮毛矯正/.test(name);
+      return true;
+    }
+    function selectSetFilter(f) { setFilter = f; renderSetMenus(); }
+    // ---- おすすめセット/通常メニュー切り替え（12/13-d）----
+    const MENU_VIEW_KEY = 'rhp_menu_view';
+    function initialMenuView(stored) { return stored === 'normal' ? 'normal' : 'set'; }
+    let menuView = 'set';
+    try { menuView = initialMenuView(localStorage.getItem(MENU_VIEW_KEY)); } catch (e) { }
+    function menuViewCounts(selectedIds, menus) {
+      const setIds = new Set(setMenus(menus).map(m => m.id));
+      let set = 0, normal = 0;
+      (selectedIds || []).forEach(id => { if (setIds.has(id)) set++; else normal++; });
+      return { set, normal };
+    }
+    function applyMenuView() {
+      const setEl = document.getElementById('set-menu-container');
+      const normalEl = document.getElementById('normal-menu-wrap');
+      if (!setEl || !normalEl) return;
+      const hasSet = setMenus(allMenus).length > 0;
+      const view = hasSet ? menuView : 'normal';
+      setEl.style.display = view === 'set' ? '' : 'none';
+      normalEl.style.display = view === 'normal' ? '' : 'none';
+      const counts = menuViewCounts(state.selectedMenuIds, allMenus);
+      [['set', counts.set], ['normal', counts.normal]].forEach(([v, n]) => {
+        const btn = document.getElementById('menu-view-' + v + '-btn');
+        const badge = document.getElementById('menu-view-' + v + '-badge');
+        if (btn) { btn.classList.toggle('on', view === v); btn.setAttribute('aria-selected', view === v ? 'true' : 'false'); }
+        if (badge) badge.textContent = n ? String(n) : '';
+      });
+    }
+    function setMenuView(mode) {
+      menuView = initialMenuView(mode);
+      try { localStorage.setItem(MENU_VIEW_KEY, menuView); } catch (e) { }
+      applyMenuView();
+    }
+    function renderSetMenus() {
+      const c = document.getElementById('set-menu-container');
+      if (!c) return;
+      const all = setMenus(allMenus);
+      if (!all.length) { c.innerHTML = ''; applyMenuView(); return; }
+      const list = all.filter(m => setFilterMatch(m, setFilter));
+      const chips = [['popular', '人気メニュー'], ['cut', 'カット系'], ['color', 'カラー系'], ['perm', 'パーマ系'], ['straight', '縮毛矯正系']]
+        .map(([f, label]) => '<button type="button" class="set-chip' + (setFilter === f ? ' on' : '') + '" onclick="selectSetFilter(\'' + f + '\')">' + label + '</button>').join('');
+      c.innerHTML = '<div class="setwrap"><h4 class="set-h">セットクーポン</h4><p class="set-sub">組み合わせでお得なセットメニューです。</p><div class="set-chips">' + chips + '</div>' + list.map(m => {
+        const on = state.selectedMenuIds.includes(m.id);
+        const tags = menuTags(m).map(t => '<span>' + esc(t) + '</span>').join('') + (on ? '<span class="set-on-badge">選択中</span>' : '');
+        return '<div class="setcard' + (on ? ' on' : '') + '"><div class="settags">' + tags + '</div>'
+          + '<b class="set-name">' + esc(m.name) + '</b>'
+          + (m.desc ? '<em class="set-desc">' + esc(m.desc) + '</em>' : '')
+          + '<div class="set-meta"><span class="set-time">所要時間 約 ' + (Number(m.time) || 0) + ' 分</span><div class="set-pricebox">' + setPriceHtml(m) + '</div></div>'
+          + '<div class="set-btns"><button type="button" class="set-btn-main" onclick="selectSetMenu(' + m.id + ',\'only\')">このメニューで予約</button>'
+          + '<button type="button" class="set-btn-sub' + (on ? ' added' : '') + '" onclick="selectSetMenu(' + m.id + ',\'add\')">' + (on ? '追加済み ✓' : 'メニューを追加して予約') + '</button></div></div>';
+      }).join('') + '</div>';
+      c.querySelectorAll('b, em').forEach(phraseWrap);
+      applyMenuView();
+    }
+    function selectSetMenu(id, mode) {
+      state.selectedMenuIds = applySetSelection(state.selectedMenuIds, id, mode);
+      renderMenuList();
+      if (mode === 'only') openCalendarModal();
+      else showToast('追加しました', '下の「日付・時間を選ぶ」から進めます。');
+    }
+
     function renderMenuCategories() {
       const container = document.getElementById('menu-category-tabs');
       if (!container) return;
@@ -1874,14 +2056,15 @@ function showTab(tabName) {
     function renderMenuList() {
       const container = document.getElementById('menu-list-container');
       if (!container) return;
-      const cats = orderedMenuCats(allMenus.map(m => m.category));
+      const singleMenus = allMenus.filter(m => !isSetMenu(m));
+      const cats = orderedMenuCats(singleMenus.map(m => m.category));
       if (!cats.length) {
         container.innerHTML = '<p class="text-xs text-gray-400 py-4 text-center">該当メニューはありません。</p>';
         return;
       }
       if (!openCatsInit) { openCatsInit = true; openCats.add(cats[0]); }
       container.innerHTML = cats.map(cat => {
-        const list = allMenus.filter(m => m.category === cat);
+        const list = singleMenus.filter(m => m.category === cat);
         const n = list.filter(m => state.selectedMenuIds.includes(m.id)).length;
         const minP = Math.min(...list.map(m => m.price));
         return `<details class="mg" data-cat="${esc(cat)}" ${openCats.has(cat) ? 'open' : ''}><summary><span>${esc(cat)}<span class="mf">¥${minP.toLocaleString()}〜</span></span><span class="p">${n ? '選択 ' + n : ''}</span></summary>${list.map(m => {
@@ -1891,6 +2074,8 @@ function showTab(tabName) {
       }).join('');
       container.querySelectorAll('details.mg').forEach(d => d.addEventListener('toggle', () => { if (d.open) openCats.add(d.dataset.cat); else openCats.delete(d.dataset.cat); }));
       container.querySelectorAll('b, em').forEach(phraseWrap);
+      renderFamily();
+      renderSetMenus();
       updateBookingSummary();
       updateStepBar();
     }
@@ -1906,12 +2091,44 @@ function showTab(tabName) {
       renderMenuList();
     }
 
+    // ---- ファミリー予約（12/13-i）: 同日同時、2人目以降のカットは60分 ----
+    let familyMembers = [];
+    const FAMILY_CUT_MIN = 60;
+    function isCutOnlyMenu(m) { return m && m.category === 'カット' && !/[＋+]/.test(String(m.name || '')); }
+    function familyMenuDur(m) { return isCutOnlyMenu(m) ? Math.min(Number(m.time) || FAMILY_CUT_MIN, FAMILY_CUT_MIN) : (Number(m && m.time) || 0); }
+    const FAMILY_KINDS = { adult: '大人', elem: '小学生', jh: '中高生' };
+    function familyMenuPrice(f) { if (isCutOnlyMenu(f.menu) && f.kind === 'elem') return 3900; if (isCutOnlyMenu(f.menu) && f.kind === 'jh') return 4900; return Number(f.menu.price) || 0; }
+    function familyList() { return familyMembers.map(f => ({ name: (f.name || '').trim(), kind: f.kind || 'adult', menu: allMenus.find(m => m.id === f.menuId) || null })).filter(f => f.menu); }
+    function familyDuration() { return familyList().reduce((sum, f) => sum + familyMenuDur(f.menu), 0); }
+    function familyPrice() { return familyList().reduce((sum, f) => sum + familyMenuPrice(f), 0); }
+    function addFamilyMember() { if (familyMembers.length >= 4) { notify('家族は4人まで追加できます。'); return; } familyMembers.push({ name: '', menuId: null, kind: 'adult' }); renderFamily(); }
+    function removeFamilyMember(i) { familyMembers.splice(i, 1); renderFamily(); renderMenuList(); }
+    function updateFamilyMember(i, field, val) { if (!familyMembers[i]) return; familyMembers[i][field] = field === 'menuId' ? (val ? Number(val) : null) : val; updateBookingSummary(); }
+    function renderFamily() {
+      const box = document.getElementById('family-members'); if (!box) return;
+      const cats = orderedMenuCats(allMenus.map(m => m.category));
+      box.innerHTML = familyMembers.map((f, i) => {
+        const kind = f.kind || 'adult';
+        const cat = f.cat || 'カット';
+        const kindBtns = Object.entries(FAMILY_KINDS).map(([v, label]) =>
+          '<button type="button" onclick="updateFamilyMember(' + i + ',\'kind\',\'' + v + '\');renderFamily()" class="px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ' + (kind === v ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-600') + '">' + label + (v === 'elem' ? ' ¥3,900' : v === 'jh' ? ' ¥4,900' : '') + '</button>').join('');
+        const catBtns = cats.map(c =>
+          '<button type="button" onclick="updateFamilyMember(' + i + ',\'cat\',\'' + c + '\');renderFamily()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ' + (cat === c ? 'bg-slate-900 text-amber-400' : 'bg-gray-100 text-gray-600') + '">' + esc(c) + '</button>').join('');
+        const menuBtns = allMenus.filter(m => m.category === cat).map(m =>
+          '<button type="button" onclick="updateFamilyMember(' + i + ',\'menuId\',' + m.id + ');renderFamily()" class="w-full text-left px-3 py-2.5 rounded-xl border text-sm cursor-pointer ' + (f.menuId === m.id ? 'border-emerald-500 bg-emerald-50 font-bold' : 'border-gray-200 bg-white') + '">' + esc(m.name) + '<span class="block text-[11px] text-gray-500">' + familyMenuDur(m) + '分・¥' + familyMenuPrice({ menu: m, kind }).toLocaleString() + (m.name === '小学生カット' ? '（簡易シャンプーブロー付き）' : '') + '</span></button>').join('');
+        return '<div class="p-3 bg-white rounded-xl border border-emerald-200 space-y-2">'
+          + '<div class="flex items-center justify-between"><span class="text-xs font-bold text-gray-700">家族' + (i + 2) + '人目</span><button type="button" onclick="removeFamilyMember(' + i + ')" class="text-xs text-red-500 font-bold cursor-pointer">削除</button></div>'
+          + '<input type="text" placeholder="お名前（例：山田 花子）" value="' + esc(f.name || '') + '" oninput="updateFamilyMember(' + i + ',\'name\',this.value)" class="w-full p-2.5 border rounded-xl text-sm bg-gray-50">'
+          + '<div class="flex flex-wrap gap-1.5">' + catBtns + '</div>'
+          + '<div class="space-y-1.5">' + menuBtns + '</div></div>';
+      }).join('');
+    }
     function updateBookingSummary() {
       const selected = allMenus.filter(m => state.selectedMenuIds.includes(m.id));
-      const totalTime = selected.reduce((sum, m) => sum + m.time, 0);
-      const totalPrice = selected.reduce((sum, m) => sum + m.price, 0);
+      const totalTime = selected.reduce((sum, m) => sum + m.time, 0) + familyDuration();
+      const totalPrice = selected.reduce((sum, m) => sum + m.price, 0) + familyPrice();
 
-      document.getElementById('selected-count').innerText = selected.length;
+      document.getElementById('selected-count').innerText = selected.length + familyList().length;
       document.getElementById('total-time').innerText = totalTime;
       document.getElementById('total-price').innerText = totalPrice.toLocaleString();
 
@@ -2001,6 +2218,8 @@ function showTab(tabName) {
       document.getElementById('time-modal').classList.remove('hidden');
 
       const timeContainer = document.getElementById('time-slots-list');
+      if (familyMembers.some(f => !(f.name || '').trim() || !f.menuId)) { notify('家族のお名前とメニューを入れてください。不要な場合は「削除」を押してください。'); return; }
+      const fam = familyList();
       const dur = selectedDuration();
       const opts = fitFilter(dateStr, dur, startOptions(dateStr, dur)), b = state.booking;
       const noteHtml = (opts.some(o => o.over) && b.noticeOn && b.noticeText) ? `<div class="col-span-3 p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-[11px] text-amber-800 font-bold">${esc(b.noticeText)}</div>` : '';
@@ -2033,7 +2252,7 @@ function showTab(tabName) {
 
     const slotMin = t => parseInt(t.slice(0, 2), 10) * 60 + parseInt(t.slice(3), 10);
     const slotKey = (d, t) => d + '_' + t.replace(':', '');
-    function selectedDuration() { return allMenus.filter(m => state.selectedMenuIds.includes(m.id)).reduce((s, m) => s + (Number(m.time) || 0), 0) || 30; }
+    function selectedDuration() { return (allMenus.filter(m => state.selectedMenuIds.includes(m.id)).reduce((s, m) => s + (Number(m.time) || 0), 0) + familyDuration()) || 30; }
     function coveredTimes(t, dur) { const s = slotMin(t); return [...new Set([...timeSlots, ...grid30()])].filter(x => { const m = slotMin(x); return m >= s && m < s + dur; }).sort(); }
     // 曜日ごとの営業時間（月〜木 9:30-20:00／金 9:30-21:00／土日 9:00-19:00）。設定でオフにすると従来の全日共通になります
     const weeklyOn = () => state.booking.weekly !== false;
@@ -2190,13 +2409,14 @@ function showTab(tabName) {
       }
       const times = coveredTimes(state.selectedTime, dur);
       const keys = times.map(t => slotKey(state.selectedDate, t));
-      const selectedNames = allMenus.filter(m => state.selectedMenuIds.includes(m.id)).map(m => m.name).join(' / ');
+      const selectedNames = allMenus.filter(m => state.selectedMenuIds.includes(m.id)).map(m => m.name).join(' / ')
+        + (fam.length ? ' ／ 【家族】' + fam.map(f => f.name + '：' + f.menu.name).join('、') : '');
       const rid = newCode();
       const data = {
         id: Math.floor(100000 + Math.random() * 900000), name, kana, phone, email, ref: newCode(),
         date: state.selectedDate, time: state.selectedTime, menu: selectedNames,
         note: (document.getElementById('book-note').value || '').trim().slice(0, 300),
-        dur, slots: keys, createdAt: Date.now()
+        dur, slots: keys, createdAt: Date.now(), family: fam.map(f => ({ name: f.name, kind: f.kind, menu: f.menu.name, dur: familyMenuDur(f.menu), price: familyMenuPrice(f) }))
       };
       try {
         await bookWithKana(rid, data, keys);
@@ -2211,7 +2431,7 @@ function showTab(tabName) {
       window.rebookPrev = null;
       if (window.mpToken) { try { await cloud.addPend(window.mpToken, rid); } catch (e) { console.error(e); } }
       openDone({ date: data.date, time: data.time, dur: data.dur, menu: selectedNames, email, code: fmtCode(rid) });
-      state.selectedMenuIds = [];
+      state.selectedMenuIds = []; familyMembers = []; renderFamily();
       document.getElementById('book-note').value = '';
       if (document.getElementById('book-consent')) document.getElementById('book-consent').checked = false;
       document.getElementById('booking-step4-container').classList.add('hidden');
@@ -2282,7 +2502,7 @@ function showTab(tabName) {
       if (!list.length) return '<p class="text-xs text-gray-400 p-1">このジャンルにはメニューがありません。</p>';
       return list.map(m => `
         <div class="p-3 border rounded-xl bg-gray-50 text-xs">
-          <div class="break-words"><strong class="text-gray-800">${esc(m.name)}</strong> <span class="text-gray-500">(${m.time}分)</span>${m.last ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold">最終${esc(m.last)}</span>` : ''}${m.rec ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-bold">★おすすめ</span>' : ''}</div>
+          <div class="break-words"><strong class="text-gray-800">${esc(m.name)}</strong> <span class="text-gray-500">(${m.time}分)</span>${isPopularSet(m) ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-red-500 text-white text-[10px] font-bold">人気表示</span>' : ''}${m.last ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold">最終${esc(m.last)}</span>` : ''}${m.rec ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-bold">★おすすめ</span>' : ''}</div>
           <div class="flex items-center justify-between gap-2 mt-2">
             <div class="text-emerald-700 font-bold">¥${m.price.toLocaleString()}</div>
             <div class="flex gap-1 shrink-0">
@@ -2328,6 +2548,8 @@ function showTab(tabName) {
       const time = parseInt(document.getElementById('menu-form-time').value);
       const desc = document.getElementById('menu-form-desc').value;
       const rec = document.getElementById('menu-form-rec').checked;
+      const setShow = document.getElementById('menu-form-set').checked;
+      const regularPrice = parseInt(document.getElementById('menu-form-regular').value) || '';
       const lm = document.getElementById('menu-form-last').value.trim().normalize('NFKC');
       let last = '';
       if (lm) {
@@ -2346,9 +2568,11 @@ function showTab(tabName) {
           target.desc = desc;
           target.last = last;
           target.rec = rec;
+          target.setShow = setShow;
+          target.regularPrice = regularPrice;
         }
       } else {
-        allMenus.push({ id: Date.now(), category: cat, name, price, time, desc, last, rec });
+        allMenus.push({ id: Date.now(), category: cat, name, price, time, desc, last, rec, setShow, regularPrice });
       }
 
       cloud.set('rhp_custom_menus_nocoup', JSON.stringify(allMenus));
@@ -2378,6 +2602,8 @@ function showTab(tabName) {
       document.getElementById('menu-form-desc').value = m.desc || '';
       document.getElementById('menu-form-last').value = m.last || '';
       document.getElementById('menu-form-rec').checked = !!m.rec;
+      document.getElementById('menu-form-set').checked = isPopularSet(m);
+      document.getElementById('menu-form-regular').value = m.regularPrice || '';
       document.getElementById('menu-form-submit-btn').innerText = "✓ メニューを更新する";
       showMenuModal('メニューを編集');
     }
@@ -2393,6 +2619,8 @@ function showTab(tabName) {
       document.getElementById('menu-form-desc').value = '';
       document.getElementById('menu-form-last').value = '';
       document.getElementById('menu-form-rec').checked = false;
+      document.getElementById('menu-form-set').checked = false;
+      document.getElementById('menu-form-regular').value = '';
       document.getElementById('menu-form-submit-btn').innerText = "＋ メニューを追加する";
       hideMenuModal();
     }
@@ -3565,7 +3793,7 @@ function showTab(tabName) {
       try { await cloud.book(rid, data, keys); }
       catch (err) {
         if (!data.kana) throw err;
-        const d2 = Object.assign({}, data); delete d2.kana;
+        const d2 = Object.assign({}, data); delete d2.kana; delete d2.family;
         await cloud.book(rid, d2, keys);
         delete data.kana;
         console.warn('ふりがなは予約に保存できませんでした（Firestoreのルールの確認が必要です）');
