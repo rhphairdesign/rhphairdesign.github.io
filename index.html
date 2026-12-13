@@ -1214,7 +1214,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/13-a）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/13-b）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1248,6 +1248,31 @@
                 <div><label class="block font-bold text-gray-700 mb-1">この時間以上の空きは自由（時間）</label><input type="number" id="set-fitbig" min="1" max="12" class="w-full p-2.5 border rounded-xl bg-white"></div>
               </div>
               <p class="text-gray-500">オンにすると、お客様の予約画面で、予約を入れたあとの前後に「ぴったり（0分）」か「設定の分数以上」の空きが残る時間だけを出します（初期は90分＝基本カット）。空きが設定の時間（初期5時間）より短い場所では、さらに予約の直前・直後や開店・閉店ちょうどに入る時間だけを出します。予約のない日は全部出します。電話予約・ホットペッパーには影響しません。オフなら今までどおりです。</p>
+            </div>
+            <div class="p-3 border rounded-xl bg-violet-50 space-y-2">
+              <div id="base-last-table"></div>
+              <div class="font-bold text-gray-700 pt-1">最終受付を期間でまとめて変更</div>
+              <div class="grid grid-cols-2 gap-2">
+                <div><label class="block font-bold text-gray-700 mb-1">開始日</label><input type="date" id="ext-period-from" class="w-full p-2.5 border rounded-xl bg-white"></div>
+                <div><label class="block font-bold text-gray-700 mb-1">終了日</label><input type="date" id="ext-period-to" class="w-full p-2.5 border rounded-xl bg-white"></div>
+                <div><label class="block font-bold text-gray-700 mb-1">対象メニュー</label>
+                  <select id="ext-period-target" class="w-full p-2.5 border rounded-xl bg-white">
+                    <option value="all">全部</option><option value="dur180">180分以上だけ</option><option value="dur90">90分以下だけ</option>
+                    <option value="カット">カットだけ</option><option value="カラー">カラー系だけ</option><option value="パーマ">パーマだけ</option><option value="縮毛矯正">縮毛矯正だけ</option>
+                  </select></div>
+                <div><label class="block font-bold text-gray-700 mb-1">延長時間</label>
+                  <select id="ext-period-mins" class="w-full p-2.5 border rounded-xl bg-white">
+                    <option value="30">+30分</option><option value="60" selected>+60分</option><option value="90">+90分</option><option value="-30">-30分（短縮）</option>
+                  </select></div>
+              </div>
+              <div class="flex flex-wrap items-center gap-3">
+                <label class="flex items-center gap-1 font-bold text-gray-700"><input type="checkbox" id="ext-period-fixed-on" class="w-4 h-4">開始固定</label>
+                <input type="time" id="ext-period-fixed" value="19:30" class="p-2 border rounded-xl bg-white">
+                <label class="flex items-center gap-1 font-bold text-gray-700"><input type="checkbox" id="ext-period-one" class="w-4 h-4" checked>1件で閉じる</label>
+              </div>
+              <button type="button" onclick="addLastExtPeriod()" class="w-full py-2.5 bg-violet-600 text-white font-bold rounded-xl cursor-pointer">期間設定を追加</button>
+              <div id="last-ext-period-list" class="space-y-1.5"></div>
+              <p class="text-gray-500">例：年末は「全部 +60分」、カット＋カラー狙いは「180分以上だけ +60分・開始固定19:30」。日付ごとの設定がある日は、そちらが優先されます。期間が重なった場合は後から追加した方が優先されます。</p>
             </div>
             <button type="submit" class="w-full py-2.5 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl shadow cursor-pointer">受付ルールを保存</button>
           </form>
@@ -1581,6 +1606,7 @@
       blockMemos: {},
       newlog: {},
       booking: { ...DEFAULT_BOOKING },
+      lastExt: { days: {}, periods: [] },
       activeCategory: "すべて",
       selectedMenuIds: [],
       selectedDate: null,
@@ -1918,6 +1944,8 @@ function showTab(tabName) {
       const ck = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
       ck('set-weekly', b.weekly !== false); ck('set-laston', b.lastOn); ck('set-noticeon', b.noticeOn); ck('set-fiton', b.fitOn);
       set('set-fitgap', b.fitGap || 90); set('set-fitbig', b.fitBig || 5);
+      if (typeof renderBaseLastTable === 'function') renderBaseLastTable();
+      if (typeof renderLastExtPeriods === 'function') renderLastExtPeriods();
     }
     function saveBookingSettings(e) {
       e.preventDefault();
@@ -2044,15 +2072,69 @@ function showTab(tabName) {
       const ca = caMin(date);
       return Math.min(...ls) + (ca != null ? ca - 1200 : weekProfile(date).off);
     }
-    // 予約できる開始時刻（over = 閉店を過ぎる開始）。オフ・時間変更日は従来どおり
+    // ---- 最終受付の延長（日付ごと > 期間 > 基本。期間が重なったら後から追加した方が優先）----
+    // target: 'all'=全部 / 'dur180'=合計180分以上 / 'dur90'=合計90分以下 / それ以外はカテゴリ名
+    function extFor(date) {
+      const le = state.lastExt || { days: {}, periods: [] };
+      if (le.days && le.days[date]) return { ...le.days[date], src: 'day' };
+      let found = null;
+      (le.periods || []).forEach(pr => { if (pr && pr.from <= date && date <= pr.to) found = { ...pr, src: 'period' }; });
+      return found;
+    }
+    function extMatch(ext, dur, cat) {
+      if (!ext) return false;
+      const t = ext.target || 'all';
+      if (t === 'all') return true;
+      if (t === 'dur180') return dur >= 180;
+      if (t === 'dur90') return dur <= 90;
+      if (cat) return cat === t;
+      return allMenus.filter(m => state.selectedMenuIds.includes(m.id)).some(m => m.category === t);
+    }
+    // 基本の最終開始時刻（分）。最終受付ルールを使わない日は null
+    function baseLimitFor(date, dur, cat) {
+      if (!useLastFor(date)) return null;
+      const close = closeMin(date);
+      if (!weeklyOn()) return close - dur;
+      const ls = ruleLast({ time: dur, category: cat || '' });
+      const ca = caMin(date);
+      const ov = ls == null ? null : ls + (ca != null ? ca - 1200 : weekProfile(date).off);
+      return Math.max(close - dur, ov == null ? -1 : ov);
+    }
+    // 延長ゾーンに「開始」している予約/消し込みがあるか（通常予約の続きは数えない）
+    function extOneClosed(date, baseLimit, ext) {
+      if (!ext || !ext.one) return false;
+      const mins = Number(ext.mins) || 0;
+      const fixedMin = ext.fixed ? slotMin(ext.fixed) : null;
+      if (mins <= 0 && fixedMin == null) return false;
+      const occ = m => !!state.slots[slotKey(date, toHHMM(m))];
+      for (let m = 360; m <= 1410; m += 30) {
+        if (!occ(m) || occ(m - 30)) continue; // 開始スロットだけ見る
+        if (m > baseLimit && m <= baseLimit + Math.max(mins, 0)) return true;
+        if (fixedMin != null && m === fixedMin) return true;
+      }
+      return false;
+    }
+    // 予約できる開始時刻（over = 閉店を過ぎる開始）。オフ・時間変更日は従来どおり。延長設定が無い日は従来と完全に同じ
     function startOptions(date, dur) {
       const base = dayTimes(date);
       if (!useLastFor(date)) return base.map(t => ({ t, over: false }));
       const close = closeMin(date), ov = overrideLast(date);
-      const limit = Math.max(close - dur, ov == null ? -1 : ov);
-      const set = new Set(base), lastBase = slotMin(base[base.length - 1]);
-      if (ov != null && !customHours(date)) grid30().forEach(t => { const m = slotMin(t); if (m > lastBase && m <= ov) set.add(t); });
-      return [...set].sort().filter(t => slotMin(t) <= limit).map(t => ({ t, over: slotMin(t) + dur > close }));
+      const baseLimit = Math.max(close - dur, ov == null ? -1 : ov);
+      let limit = baseLimit, fixedMin = null, extLimit = -1;
+      const ext = extFor(date);
+      if (ext && extMatch(ext, dur) && !extOneClosed(date, baseLimit, ext)) {
+        limit = baseLimit + (Number(ext.mins) || 0);
+        extLimit = limit;
+        if (ext.fixed && (Number(ext.mins) || 0) > 0) fixedMin = slotMin(ext.fixed);
+      }
+      const set = new Set(base), lastBase = base.length ? slotMin(base[base.length - 1]) : 0;
+      if (!customHours(date)) grid30().forEach(t => { const m = slotMin(t); if (m > lastBase && m <= Math.max(ov == null ? -1 : ov, extLimit)) set.add(t); });
+      return [...set].sort().filter(t => {
+        const m = slotMin(t);
+        if (m > limit) return false;
+        if (fixedMin != null && m !== fixedMin && (m > baseLimit || (fixedMin <= baseLimit && m >= fixedMin))) return false;
+        return true;
+      }).map(t => ({ t, over: slotMin(t) + dur > close }));
     }
     // 中途半端な空きを作らない（お客様画面に出す開始時刻を絞る。オフなら何もしない）
     function fitFilter(date, dur, opts) {
@@ -2740,6 +2822,131 @@ function showTab(tabName) {
         </div>
       </div>`;
     }
+
+    // ---- 最終受付の延長：管理UI ----
+    const EXT_TARGETS = [['all','全部'],['dur180','180分以上だけ'],['dur90','90分以下だけ'],['カット','カットだけ'],['カラー','カラー系だけ'],['パーマ','パーマだけ'],['縮毛矯正','縮毛矯正だけ']];
+    const extTargetLabel = t => (EXT_TARGETS.find(x => x[0] === t) || [t, t])[1];
+    const EXT_REPS = [
+      { label: 'カット系（90分）', dur: 90, cat: 'カット' },
+      { label: '180分メニュー（カット＋カラー等）', dur: 180, cat: 'カラー' },
+      { label: '縮毛矯正（210分）', dur: 210, cat: '縮毛矯正' }
+    ];
+    const extRepFor = target => target === 'dur180' ? EXT_REPS[1] : target === '縮毛矯正' ? EXT_REPS[2] : target === 'カラー' || target === 'パーマ' ? EXT_REPS[1] : EXT_REPS[0];
+    let extUiDate = '', extUiTarget = 'all', extUiMins = 60, extUiFixed = true, extUiOne = true;
+    function saveLastExt() {
+      cloud.set('rhp_last_ext_nocoup', JSON.stringify(state.lastExt));
+      renderAdminCalendar(); renderLastExtPeriods();
+    }
+    function extDesc(ext) {
+      if (!ext) return '基本どおり';
+      const mins = Number(ext.mins) || 0;
+      return (ext.src === 'period' ? '期間設定' : 'この日だけ') + '：' + extTargetLabel(ext.target || 'all') + ' ' + (mins >= 0 ? '+' : '') + mins + '分' + (ext.fixed ? '／開始固定 ' + ext.fixed : '') + (ext.one ? '／1件で閉じる' : '');
+    }
+    // 夕方の空きから「あと1枠」の自動提案（中途半端な空きでは出さない）
+    function extProposal(date) {
+      if (extFor(date) || isClosedDay(date) || !useLastFor(date)) return null;
+      const base = dayTimes(date); if (!base.length) return null;
+      const dayStart = slotMin(base[0]), close = closeMin(date);
+      const occ = m => !!state.slots[slotKey(date, toHHMM(m))];
+      let lastEnd = null;
+      for (let m = dayStart; m <= close + 120; m += 30) if (occ(m)) lastEnd = m + 30;
+      if (lastEnd == null || lastEnd < 960) return null; // 予約が無い日・夕方前に終わる日は提案しない
+      let runEnd = lastEnd;
+      while (runEnd < close + 120 && !occ(runEnd)) runEnd += 30;
+      const run = runEnd - lastEnd;
+      if (run >= 180 && lastEnd <= baseLimitFor(date, 180, 'カラー') + 90) return { target: 'dur180', dur: 180, cat: 'カラー', head: lastEnd, label: '180分メニュー（カット＋カラー等）' };
+      if (run >= 90 && lastEnd <= baseLimitFor(date, 90, 'カット') + 90) return { target: 'dur90', dur: 90, cat: 'カット', head: lastEnd, label: 'カット系（90分）' };
+      return null;
+    }
+    function applyExtProposal(date) {
+      const pr = extProposal(date); if (!pr) return;
+      const base = baseLimitFor(date, pr.dur, pr.cat);
+      const mins = Math.max(30, pr.head - (base == null ? pr.head : base));
+      state.lastExt.days[date] = { target: pr.target, mins, fixed: toHHMM(pr.head), one: true };
+      extUiDate = ''; saveLastExt();
+      showToast('✅ 延長枠を開けました', date + ' ' + toHHMM(pr.head) + '開始・' + pr.label + 'の1枠だけ受け付けます。');
+    }
+    function applyLastExtDay() {
+      const rep = extRepFor(extUiTarget);
+      const base = baseLimitFor(calSelected, rep.dur, rep.cat);
+      const fixed = (extUiFixed && extUiMins > 0 && base != null) ? toHHMM(base + extUiMins) : null;
+      state.lastExt.days[calSelected] = { target: extUiTarget, mins: extUiMins, fixed, one: extUiOne };
+      saveLastExt();
+      showToast('✅ 最終受付を変更しました', calSelected + '：' + extTargetLabel(extUiTarget) + ' ' + (extUiMins >= 0 ? '+' : '') + extUiMins + '分' + (fixed ? '（開始固定 ' + fixed + '）' : ''));
+    }
+    function clearLastExtDay() {
+      delete state.lastExt.days[calSelected]; extUiDate = ''; saveLastExt();
+      showToast('✅ 解除しました', calSelected + ' の最終受付は基本どおりに戻りました。');
+    }
+    function renderLastExtPanel(date) {
+      if (isClosedDay(date)) return '';
+      if (extUiDate !== date) {
+        extUiDate = date;
+        const cur = (state.lastExt.days || {})[date];
+        extUiTarget = cur ? (cur.target || 'all') : 'all';
+        extUiMins = cur ? (Number(cur.mins) || 60) : 60;
+        extUiFixed = cur ? !!cur.fixed : true;
+        extUiOne = cur ? !!cur.one : true;
+      }
+      const ext = extFor(date);
+      const rows = EXT_REPS.map(r => {
+        const base = baseLimitFor(date, r.dur, r.cat);
+        if (base == null) return `<div class="flex justify-between"><span>${r.label}</span><span class="font-bold">営業時間どおり</span></div>`;
+        const hit = ext && extMatch(ext, r.dur, r.cat);
+        const eff = hit ? base + (Number(ext.mins) || 0) : base;
+        const closed = hit && extOneClosed(date, base, ext);
+        return `<div class="flex justify-between gap-2"><span>${r.label}</span><span class="font-bold">${toHHMM(eff)}まで${hit ? ` <span class="text-violet-700">（基本${toHHMM(base)}${(Number(ext.mins)||0) >= 0 ? '+' : ''}${Number(ext.mins)||0}分${ext.fixed ? '・開始固定' + ext.fixed : ''}）</span>` : ''}${closed ? ' <span class="text-red-600">延長枠は受付終了</span>' : ''}</span></div>`;
+      }).join('');
+      const chip = (on, onclick, label) => `<button type="button" onclick="${onclick}" class="px-2.5 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${on ? 'bg-violet-600 text-white' : 'bg-white border border-gray-300 text-gray-600'}">${label}</button>`;
+      const pr = extProposal(date);
+      return `<div class="mt-2 p-3 rounded-xl border border-violet-200 bg-violet-50 text-xs space-y-2">
+        <div class="font-bold text-violet-900">この日の最終受付 <span class="font-normal text-violet-700">（${esc(extDesc(ext))}）</span></div>
+        <div class="space-y-0.5">${rows}</div>
+        ${pr ? `<button type="button" onclick="applyExtProposal('${date}')" class="w-full py-2.5 bg-violet-600 text-white font-bold rounded-xl cursor-pointer">💡 ${toHHMM(pr.head)}から${pr.label}1枠だけ開ける</button>` : ''}
+        <div class="flex flex-wrap gap-1.5">${EXT_TARGETS.map(([k, l]) => chip(extUiTarget === k, `extUiTarget='${k}';renderAdminCalendar()`, l)).join('')}</div>
+        <div class="flex flex-wrap gap-1.5 items-center">${[30, 60, 90, -30].map(m => chip(extUiMins === m, `extUiMins=${m};renderAdminCalendar()`, (m > 0 ? '+' : '') + m + '分')).join('')}
+          <label class="flex items-center gap-1 font-bold text-gray-700 ml-1"><input type="checkbox" class="w-4 h-4" ${extUiFixed ? 'checked' : ''} onchange="extUiFixed=this.checked">開始固定</label>
+          <label class="flex items-center gap-1 font-bold text-gray-700"><input type="checkbox" class="w-4 h-4" ${extUiOne ? 'checked' : ''} onchange="extUiOne=this.checked">1件で閉じる</label>
+        </div>
+        <div class="flex gap-2">
+          <button type="button" onclick="applyLastExtDay()" class="flex-1 py-2.5 bg-violet-600 text-white font-bold rounded-xl cursor-pointer">この日だけ適用</button>
+          ${(state.lastExt.days || {})[date] ? `<button type="button" onclick="clearLastExtDay()" class="px-4 py-2.5 bg-white border border-gray-300 text-gray-700 font-bold rounded-xl cursor-pointer">解除</button>` : ''}
+        </div>
+        <p class="text-[10px] text-gray-500">開始固定は「延ばした最終時刻に開始する1枠だけ」を出します。対象外のメニューは基本どおりです。期間設定よりこの日の設定が優先されます。</p>
+      </div>`;
+    }
+    function renderBaseLastTable() {
+      const el = document.getElementById('base-last-table'); if (!el) return;
+      const rows = EXT_REPS.map(r => {
+        const v = ruleLast({ time: r.dur, category: r.cat });
+        const eff = Math.max(1200 - r.dur, v == null ? -1 : v); // 月〜木・閉店20:00での実際の最終開始
+        return `<div class="flex justify-between"><span>${r.label}</span><span class="font-bold">${toHHMM(eff)}まで</span></div>`;
+      }).join('');
+      el.innerHTML = `<div class="font-bold text-gray-700 mb-1">基本の最終受付（月〜木）</div><div class="space-y-0.5">${rows}</div><p class="text-gray-500 mt-1">金曜は各1時間遅く、土日は各1時間早くなります。日付ごと・期間ごとの延長は、管理カレンダーの日表示と下の期間設定で変更できます。</p>`;
+    }
+    function renderLastExtPeriods() {
+      const el = document.getElementById('last-ext-period-list'); if (!el) return;
+      const ps = (state.lastExt && state.lastExt.periods) || [];
+      el.innerHTML = ps.length ? ps.map(pr => `<div class="flex items-center gap-2 p-2 bg-white border rounded-xl"><span class="flex-1">${esc(pr.from)}〜${esc(pr.to)}：${esc(extTargetLabel(pr.target || 'all'))} ${(Number(pr.mins)||0) >= 0 ? '+' : ''}${Number(pr.mins)||0}分${pr.fixed ? '／開始固定' + esc(pr.fixed) : ''}${pr.one ? '／1件で閉じる' : ''}</span><button type="button" onclick="deleteLastExtPeriod('${esc(pr.id)}')" class="px-2.5 py-1.5 bg-red-100 text-red-600 font-bold rounded-lg cursor-pointer">削除</button></div>`).join('')
+        : '<p class="text-gray-500">期間設定はまだありません。</p>';
+    }
+    function addLastExtPeriod() {
+      const from = document.getElementById('ext-period-from').value, to = document.getElementById('ext-period-to').value;
+      if (!from || !to || from > to) { notify('期間の開始日と終了日を正しく入れてください。'); return; }
+      const target = document.getElementById('ext-period-target').value;
+      const mins = parseInt(document.getElementById('ext-period-mins').value, 10) || 60;
+      const fixedOn = document.getElementById('ext-period-fixed-on').checked;
+      const fixedTime = document.getElementById('ext-period-fixed').value;
+      if (fixedOn && !/^\d{2}:\d{2}$/.test(fixedTime)) { notify('開始固定の時刻を入れてください。'); return; }
+      state.lastExt.periods.push({ id: 'p' + Date.now(), from, to, target, mins, fixed: fixedOn && mins > 0 ? fixedTime : null, one: document.getElementById('ext-period-one').checked });
+      saveLastExt();
+      showToast('✅ 期間設定を追加しました', from + '〜' + to + '：' + extTargetLabel(target) + ' ' + (mins >= 0 ? '+' : '') + mins + '分');
+    }
+    function deleteLastExtPeriod(id) {
+      state.lastExt.periods = (state.lastExt.periods || []).filter(pr => pr.id !== id);
+      saveLastExt();
+    }
+
     function renderAdminCalendar() {
       const el = document.getElementById('admin-calendar');
       if (!el) return;
@@ -2777,9 +2984,9 @@ function showTab(tabName) {
         const changed = calMode === 'hol' && holDraft && closed !== saved;
         const n = cnt[s] || 0;
         const cls = closed ? 'bg-red-100 border-red-300 text-red-600' : (calMode === 'res' && s === calSelected ? 'bg-amber-400 border-amber-500 text-slate-900' : 'bg-white');
-        h += `<button type="button" onclick="selectCalDay('${s}')" class="relative h-12 border rounded-xl text-xs font-bold flex flex-col items-center justify-center cursor-pointer ${cls} ${s === todayS ? 'ring-2 ring-slate-900' : ''} ${changed ? 'ring-2 ring-offset-1 ring-amber-500' : ''}">${hasDaySet(s) ? '<span class="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-sky-500"></span>' : ''}${newCnt[s] ? `<span class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] leading-4">${newCnt[s]}</span>` : ''}<span>${d}</span>${closed ? `<span class="text-[9px]">${changed ? '休（変更）' : '休'}${n ? ' ' + n + '件' : ''}</span>` : (n ? `<span class="mt-0.5 px-1.5 rounded-full bg-emerald-600 text-white text-[10px] leading-4">${n}件</span>` : (changed ? '<span class="text-[9px] text-amber-600">変更</span>' : ''))}</button>`;
+        h += `<button type="button" onclick="selectCalDay('${s}')" class="relative h-12 border rounded-xl text-xs font-bold flex flex-col items-center justify-center cursor-pointer ${cls} ${s === todayS ? 'ring-2 ring-slate-900' : ''} ${changed ? 'ring-2 ring-offset-1 ring-amber-500' : ''}">${hasDaySet(s) ? '<span class="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-sky-500"></span>' : ''}${extFor(s) ? '<span class="absolute bottom-0.5 left-1 text-[9px] font-bold text-violet-700">延</span>' : ''}${newCnt[s] ? `<span class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] leading-4">${newCnt[s]}</span>` : ''}<span>${d}</span>${closed ? `<span class="text-[9px]">${changed ? '休（変更）' : '休'}${n ? ' ' + n + '件' : ''}</span>` : (n ? `<span class="mt-0.5 px-1.5 rounded-full bg-emerald-600 text-white text-[10px] leading-4">${n}件</span>` : (changed ? '<span class="text-[9px] text-amber-600">変更</span>' : ''))}</button>`;
       }
-      h += '</div><div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-500"><span><span class="inline-block w-3 h-3 rounded bg-red-100 border border-red-300 align-middle"></span> 休み</span><span><span class="inline-block w-1.5 h-1.5 rounded-full bg-sky-500 align-middle"></span> 営業時間や受付の設定を変えた日</span></div></div>';
+      h += '</div><div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-500"><span><span class="inline-block w-3 h-3 rounded bg-red-100 border border-red-300 align-middle"></span> 休み</span><span><span class="inline-block w-1.5 h-1.5 rounded-full bg-sky-500 align-middle"></span> 営業時間や受付の設定を変えた日</span><span><span class="font-bold text-violet-700">延</span> 最終受付を延長・変更した日</span></div></div>';
       if (calMode === 'hol') { el.innerHTML = h + renderHolPanel(); return; }
       if (calMode === 'time') { el.innerHTML = h; return; }
       const dayRes = state.reservations.filter(r => r.date === calSelected);
@@ -2791,7 +2998,7 @@ function showTab(tabName) {
       const ruleNote = (() => { const p = []; const lm = dayOpt(calSelected, 'lm'), fm = dayOpt(calSelected, 'fm'); if (lm === 'on') p.push('最終予約時刻：この日だけ使う（閉店 ' + (dayOpt(calSelected, 'ca') || '') + '）'); if (lm === 'off') p.push('最終予約時刻：この日だけ使わない'); if (fm === 'on') p.push('空き絞り込み：この日だけオン'); if (fm === 'off') p.push('空き絞り込み：この日だけオフ'); return p.length ? `<p class="text-[11px] text-slate-700 mb-1">${esc(p.join('／'))}</p>` : ''; })();
       const hoursNote0 = customHours(calSelected) ? `<p class="text-[11px] text-slate-700 mb-1">この日の営業時間：${esc(state.dayHours[calSelected].from)}〜${esc(state.dayHours[calSelected].to)}（最後の開始時刻）</p>` : '';
       const hoursNote = hoursNote0 + ruleNote;
-      h += `<div class="mt-3 bg-white border rounded-2xl p-3 shadow-sm"><div class="font-bold text-sm mb-1">${calSelected} のご予約${closedNow ? '（休業日）' : ''}</div><p class="text-[10px] text-gray-400 mb-1">休みや営業時間を変えるときは、上の「休日設定」「時間設定」を使います。</p>${hoursNote}${newItems().filter(i => i.date === calSelected).map(i => newRowHtml(i, false)).join('')}<p class="text-[10px] text-gray-500 mb-2">ホットペッパー等で埋まった時間は「消し込み」を押すと、こちらの予約画面でも埋まります。</p><div class="space-y-1.5">` + times.map(t => {
+      h += `<div class="mt-3 bg-white border rounded-2xl p-3 shadow-sm"><div class="font-bold text-sm mb-1">${calSelected} のご予約${closedNow ? '（休業日）' : ''}</div><p class="text-[10px] text-gray-400 mb-1">休みや営業時間を変えるときは、上の「休日設定」「時間設定」を使います。</p>${hoursNote}${renderLastExtPanel(calSelected)}${newItems().filter(i => i.date === calSelected).map(i => newRowHtml(i, false)).join('')}<p class="text-[10px] text-gray-500 mb-2">ホットペッパー等で埋まった時間は「消し込み」を押すと、こちらの予約画面でも埋まります。</p><div class="space-y-1.5">` + times.map(t => {
         const rs = dayRes.filter(r => r.time === t);
         if (rs.length) return rs.map(r => row(t, `<div class="min-w-0 flex-1 break-words cursor-pointer" onclick="openCheckout(${r.id})"><div class="font-bold">${esc(r.name)} 様 ${visitFor(r.id) ? '<span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-emerald-600 text-white">会計済</span> ' : ''}<span class="font-normal text-gray-500">(${esc(r.phone || '電話番号なし')})</span>${r.source ? ` <span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-200">${esc(r.source)}</span>` : ''}${((state.newlog || {})['close_' + r.rid] || {}).seen === true ? ' <span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">SB閉じ済</span>' : ''}</div><div class="text-gray-600">${esc(r.menu)}${r.dur ? `（${r.dur}分）` : ''}</div>${r.note ? `<div class="text-amber-700">📝 ${esc(r.note)}</div>` : ''}</div>` + '<div class="flex flex-col gap-1.5 shrink-0">' + btn('bg-amber-500 text-slate-900', `openCheckout(${r.id})`, '会計') + btn('bg-sky-100 text-sky-800', `openKarteFor(${r.id})`, 'カルテ') + btn('bg-violet-100 text-violet-800', `adjustTimeRes(${r.id})`, '時間調整') + btn('bg-red-100 text-red-600 leading-tight', `deleteReservation(${r.id})`, '予約を<br>取り消す') + '</div>', 'bg-amber-50 border-amber-200')).join('');
         const k = slotKey(calSelected, t), v = state.slots[k];
@@ -4720,6 +4927,7 @@ renderWaitlistAdmin();
       state.booking = { ...DEFAULT_BOOKING, ...g('rhp_booking_settings_nocoup', {}) };
       timeSlots = state.booking.timeSlots;
       state.dayHours = g('rhp_day_hours_nocoup', {});
+      const le = g('rhp_last_ext_nocoup', null); state.lastExt = (le && typeof le === 'object') ? { days: (le.days && typeof le.days === 'object') ? le.days : {}, periods: Array.isArray(le.periods) ? le.periods : [] } : { days: {}, periods: [] };
       loadAcct(); renderAcct();
     }
     window.startApp = function () { syncStateFromCloud(); initSystem(); window.__started = true; if (!window.__linkDone) { window.__linkDone = true; try { openFromLink(); } catch (e) { console.error(e); } } };
