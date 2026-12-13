@@ -1267,7 +1267,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/13-n）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/14-a）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1936,11 +1936,11 @@ function showTab(tabName) {
       const parts = [];
       name.split(/[＋+]/).map(t => t.trim()).forEach(t => {
         if (t === 'カット') parts.push(['カット', 5900]);
-        else if (/リタッチ/.test(t)) parts.push(['リタッチカラー（マイクロバブル込）', 8900]);
-        else if (/カラー/.test(t)) parts.push(['カラー（マイクロバブル込）', 9400]);
+        else if (/リタッチ/.test(t)) parts.push(['リタッチカラー', 8900]);
+        else if (/カラー/.test(t)) parts.push(['カラー', 9400]);
         else if (/パーマ/.test(t)) parts.push(['パーマ', 8900]);
         else if (/縮毛矯正/.test(t)) parts.push(['縮毛矯正', 17900]);
-        else if (/マイクロバブル/.test(t)) { if (!hasColor) parts.push(['マイクロバブル', 1100]); }
+        else if (/マイクロバブル/.test(t)) parts.push(['マイクロバブル', 1100]);
         else if (/リンケージ|トリートメント/.test(t)) parts.push(['リンケージトリートメント', 4400]);
         else if (/ツボ押し/.test(t)) parts.push(['ツボ押し', 3700]);
         else if (/スパ/.test(t)) parts.push(['炭酸スパ', 1500]);
