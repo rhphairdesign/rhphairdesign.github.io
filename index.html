@@ -762,7 +762,7 @@
             <div class="text-sm font-bold text-emerald-900">家族で一緒に予約する</div>
             <button type="button" onclick="addFamilyMember()" class="px-3 py-2 bg-emerald-600 text-white text-xs font-bold rounded-xl cursor-pointer">＋ 家族を追加</button>
           </div>
-          <p class="text-[11px] text-emerald-800 mt-1">同じ日・同じ開始時間でまとめて確保します。家族のカットは60分で計算します。小学生カットは簡易シャンプーブロー付きです。</p>
+          <p class="text-[11px] text-emerald-800 mt-1">同じ日・同じ開始時間でまとめて確保します。家族のカットは<span id="fam-cut-label">60</span>分で計算します。小学生カットは簡易シャンプーブロー付きです。</p>
           <div id="family-members" class="space-y-3 mt-3"></div>
         </div>
 
@@ -1267,7 +1267,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/14-a）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/14-b）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1301,6 +1301,11 @@
                 <div><label class="block font-bold text-gray-700 mb-1">この時間以上の空きは自由（時間）</label><input type="number" id="set-fitbig" min="1" max="12" class="w-full p-2.5 border rounded-xl bg-white"></div>
               </div>
               <p class="text-gray-500">オンにすると、お客様の予約画面で、予約を入れたあとの前後に「ぴったり（0分）」か「設定の分数以上」の空きが残る時間だけを出します（初期は90分＝基本カット）。空きが設定の時間（初期5時間）より短い場所では、さらに予約の直前・直後や開店・閉店ちょうどに入る時間だけを出します。予約のない日は全部出します。電話予約・ホットペッパーには影響しません。オフなら今までどおりです。</p>
+            </div>
+            <div class="p-3 border rounded-xl bg-emerald-50 space-y-2">
+              <div class="font-bold text-gray-700">家族で予約するときの時間</div>
+              <div><label class="block font-bold text-gray-700 mb-1">家族（2人目以降）のカットの時間（分）</label><input type="number" id="set-famcut" min="30" max="180" step="30" class="w-full p-2.5 border rounded-xl bg-white"></div>
+              <p class="text-gray-500">家族で一緒に予約するとき、2人目以降の「カットだけ」のメニューをこの時間で計算します（初期は60分）。カラーなど、カット以外のメニューは通常の時間のままです。1人で予約する通常の予約は変わりません。空のときは60分で動きます。</p>
             </div>
             <div class="p-3 border rounded-xl bg-violet-50 space-y-2">
               <div id="base-last-table"></div>
@@ -1654,7 +1659,7 @@
     }
     let menuGenres = [...DEFAULT_MENU_GENRES];
     let categories = ["すべて", ...menuGenres];
-    const DEFAULT_BOOKING = { timeSlots: Array.from({ length: 20 }, (_, i) => { const m = 570 + i * 30; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }), minDays: 1, maxDays: 120, cancelDays: 1, closeTime: '20:00', weekly: true, lastOn: false, fitOn: false, fitGap: 90, fitBig: 5, noticeOn: true, noticeText: 'こちらの時間は通常の営業時間を過ぎてのご案内になります。ご了承のうえご予約ください。' };
+    const DEFAULT_BOOKING = { timeSlots: Array.from({ length: 20 }, (_, i) => { const m = 570 + i * 30; return String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0'); }), minDays: 1, maxDays: 120, cancelDays: 1, closeTime: '20:00', weekly: true, lastOn: false, fitOn: false, fitGap: 90, fitBig: 5, famCut: 60, noticeOn: true, noticeText: 'こちらの時間は通常の営業時間を過ぎてのご案内になります。ご了承のうえご予約ください。' };
     let timeSlots = [...DEFAULT_BOOKING.timeSlots];
 
     let allMenus = [];
@@ -2093,29 +2098,40 @@ function showTab(tabName) {
 
     // ---- ファミリー予約（12/13-i）: 同日同時、2人目以降のカットは60分 ----
     let familyMembers = [];
-    const FAMILY_CUT_MIN = 60;
+    const FAM_SEP = ' ／ 【家族】';
+    function famCutMin() { const v = Number(state.booking && state.booking.famCut); return v >= 30 && v <= 180 ? v : 60; }
     function isCutOnlyMenu(m) { return m && m.category === 'カット' && !/[＋+]/.test(String(m.name || '')); }
-    function familyMenuDur(m) { return isCutOnlyMenu(m) ? Math.min(Number(m.time) || FAMILY_CUT_MIN, FAMILY_CUT_MIN) : (Number(m && m.time) || 0); }
-    const FAMILY_KINDS = { adult: '大人', elem: '小学生', jh: '中高生' };
-    function familyMenuPrice(f) { if (isCutOnlyMenu(f.menu) && f.kind === 'elem') return 3900; if (isCutOnlyMenu(f.menu) && f.kind === 'jh') return 4900; return Number(f.menu.price) || 0; }
-    function familyList() { return familyMembers.map(f => ({ name: (f.name || '').trim(), kind: f.kind || 'adult', menu: allMenus.find(m => m.id === f.menuId) || null })).filter(f => f.menu); }
+    function familyMenuDur(m) { return isCutOnlyMenu(m) ? Math.min(Number(m.time) || famCutMin(), famCutMin()) : (Number(m && m.time) || 0); }
+    function familyMenuPrice(f) { return Number(f.menu.price) || 0; }
+    function familyList() { return familyMembers.map(f => ({ name: (f.name || '').trim().replace(/[、：]/g, ' '), menu: allMenus.find(m => m.id === f.menuId) || null })).filter(f => f.menu); }
+    // 予約のメニュー文を「本人のメニュー」と「家族」に分ける（家族は ' ／ 【家族】名前：メニュー、…' の形で入っている）
+    function resMenuParts(r) {
+      const txt = String((r && r.menu) || ''), i = txt.indexOf(FAM_SEP);
+      const mainTxt = i < 0 ? txt : txt.slice(0, i);
+      const fam = i < 0 ? [] : txt.slice(i + FAM_SEP.length).split('、').map(t => { const k = t.indexOf('：'); return k < 0 ? null : { name: t.slice(0, k).trim(), menu: t.slice(k + 1).trim() }; }).filter(Boolean);
+      return { mainTxt, main: mainTxt.split(' / ').map(t => t.trim()).filter(Boolean), fam };
+    }
+    // 会計に入れる項目（家族分は「メニュー名（お名前様）」で別行にする）
+    function resItems(r) {
+      const { main, fam } = resMenuParts(r), out = [];
+      main.forEach(nm => { const m = allMenus.find(x => x.name === nm); if (m) out.push({ n: m.name, p: Number(m.price) || 0 }); });
+      fam.forEach(f => { const m = allMenus.find(x => x.name === f.menu); if (m) out.push({ n: m.name + '（' + f.name + '様）', p: Number(m.price) || 0 }); });
+      return out;
+    }
     function familyDuration() { return familyList().reduce((sum, f) => sum + familyMenuDur(f.menu), 0); }
     function familyPrice() { return familyList().reduce((sum, f) => sum + familyMenuPrice(f), 0); }
-    function addFamilyMember() { if (familyMembers.length >= 4) { notify('家族は4人まで追加できます。'); return; } familyMembers.push({ name: '', menuId: null, kind: 'adult' }); renderFamily(); }
+    function addFamilyMember() { if (familyMembers.length >= 4) { notify('家族は4人まで追加できます。'); return; } familyMembers.push({ name: '', menuId: null }); renderFamily(); }
     function removeFamilyMember(i) { familyMembers.splice(i, 1); renderFamily(); renderMenuList(); }
     function updateFamilyMember(i, field, val) { if (!familyMembers[i]) return; familyMembers[i][field] = field === 'menuId' ? (val ? Number(val) : null) : val; updateBookingSummary(); }
     function renderFamily() {
       const box = document.getElementById('family-members'); if (!box) return;
       const cats = orderedMenuCats(allMenus.map(m => m.category));
       box.innerHTML = familyMembers.map((f, i) => {
-        const kind = f.kind || 'adult';
         const cat = f.cat || 'カット';
-        const kindBtns = Object.entries(FAMILY_KINDS).map(([v, label]) =>
-          '<button type="button" onclick="updateFamilyMember(' + i + ',\'kind\',\'' + v + '\');renderFamily()" class="px-3 py-2 rounded-xl text-xs font-bold cursor-pointer ' + (kind === v ? 'bg-emerald-600 text-white' : 'bg-gray-100 text-gray-600') + '">' + label + (v === 'elem' ? ' ¥3,900' : v === 'jh' ? ' ¥4,900' : '') + '</button>').join('');
         const catBtns = cats.map(c =>
           '<button type="button" onclick="updateFamilyMember(' + i + ',\'cat\',\'' + c + '\');renderFamily()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ' + (cat === c ? 'bg-slate-900 text-amber-400' : 'bg-gray-100 text-gray-600') + '">' + esc(c) + '</button>').join('');
         const menuBtns = allMenus.filter(m => m.category === cat).map(m =>
-          '<button type="button" onclick="updateFamilyMember(' + i + ',\'menuId\',' + m.id + ');renderFamily()" class="w-full text-left px-3 py-2.5 rounded-xl border text-sm cursor-pointer ' + (f.menuId === m.id ? 'border-emerald-500 bg-emerald-50 font-bold' : 'border-gray-200 bg-white') + '">' + esc(m.name) + '<span class="block text-[11px] text-gray-500">' + familyMenuDur(m) + '分・¥' + familyMenuPrice({ menu: m, kind }).toLocaleString() + (m.name === '小学生カット' ? '（簡易シャンプーブロー付き）' : '') + '</span></button>').join('');
+          '<button type="button" onclick="updateFamilyMember(' + i + ',\'menuId\',' + m.id + ');renderFamily()" class="w-full text-left px-3 py-2.5 rounded-xl border text-sm cursor-pointer ' + (f.menuId === m.id ? 'border-emerald-500 bg-emerald-50 font-bold' : 'border-gray-200 bg-white') + '">' + esc(m.name) + '<span class="block text-[11px] text-gray-500">' + familyMenuDur(m) + '分・¥' + familyMenuPrice({ menu: m }).toLocaleString() + (m.name === '小学生カット' ? '（簡易シャンプーブロー付き）' : '') + '</span></button>').join('');
         return '<div class="p-3 bg-white rounded-xl border border-emerald-200 space-y-2">'
           + '<div class="flex items-center justify-between"><span class="text-xs font-bold text-gray-700">家族' + (i + 2) + '人目</span><button type="button" onclick="removeFamilyMember(' + i + ')" class="text-xs text-red-500 font-bold cursor-pointer">削除</button></div>'
           + '<input type="text" placeholder="お名前（例：山田 花子）" value="' + esc(f.name || '') + '" oninput="updateFamilyMember(' + i + ',\'name\',this.value)" class="w-full p-2.5 border rounded-xl text-sm bg-gray-50">'
@@ -2160,7 +2176,8 @@ function showTab(tabName) {
       set('set-close', b.closeTime || '20:00'); set('set-noticetext', b.noticeText || '');
       const ck = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
       ck('set-weekly', b.weekly !== false); ck('set-laston', b.lastOn); ck('set-noticeon', b.noticeOn); ck('set-fiton', b.fitOn);
-      set('set-fitgap', b.fitGap || 90); set('set-fitbig', b.fitBig || 5);
+      set('set-fitgap', b.fitGap || 90); set('set-fitbig', b.fitBig || 5); set('set-famcut', famCutMin());
+      const fcl = document.getElementById('fam-cut-label'); if (fcl) fcl.textContent = famCutMin();
       if (typeof renderBaseLastTable === 'function') renderBaseLastTable();
       if (typeof renderLastExtPeriods === 'function') renderLastExtPeriods();
     }
@@ -2177,6 +2194,7 @@ function showTab(tabName) {
       state.booking = { timeSlots: times, minDays: n('set-min', 0, 60), maxDays: n('set-max', 1, 400), cancelDays: n('set-cancel', 0, 30),
         closeTime: String(+cm[1]).padStart(2, '0') + ':' + cm[2], weekly: document.getElementById('set-weekly').checked, lastOn: document.getElementById('set-laston').checked,
         fitOn: document.getElementById('set-fiton').checked, fitGap: Math.min(300, Math.max(30, parseInt(document.getElementById('set-fitgap').value, 10) || 90)), fitBig: Math.min(12, Math.max(1, parseInt(document.getElementById('set-fitbig').value, 10) || 5)),
+        famCut: Math.min(180, Math.max(30, Math.round((parseInt(document.getElementById('set-famcut').value, 10) || 60) / 30) * 30)),
         noticeOn: document.getElementById('set-noticeon').checked, noticeText: document.getElementById('set-noticetext').value.trim().slice(0, 200) };
       timeSlots = times;
       cloud.set('rhp_booking_settings_nocoup', JSON.stringify(state.booking));
@@ -2410,13 +2428,13 @@ function showTab(tabName) {
       const times = coveredTimes(state.selectedTime, dur);
       const keys = times.map(t => slotKey(state.selectedDate, t));
       const selectedNames = allMenus.filter(m => state.selectedMenuIds.includes(m.id)).map(m => m.name).join(' / ')
-        + (fam.length ? ' ／ 【家族】' + fam.map(f => f.name + '：' + f.menu.name).join('、') : '');
+        + (fam.length ? FAM_SEP + fam.map(f => f.name + '：' + f.menu.name).join('、') : '');
       const rid = newCode();
       const data = {
         id: Math.floor(100000 + Math.random() * 900000), name, kana, phone, email, ref: newCode(),
         date: state.selectedDate, time: state.selectedTime, menu: selectedNames,
         note: (document.getElementById('book-note').value || '').trim().slice(0, 300),
-        dur, slots: keys, createdAt: Date.now(), family: fam.map(f => ({ name: f.name, kind: f.kind, menu: f.menu.name, dur: familyMenuDur(f.menu), price: familyMenuPrice(f) }))
+        dur, slots: keys, createdAt: Date.now()
       };
       try {
         await bookWithKana(rid, data, keys);
@@ -3501,6 +3519,10 @@ function showTab(tabName) {
         <input type="text" class="pb-msearch ${inputCls}" placeholder="🔍 メニュー検索（例：カラー、スパ、縮毛）" autocomplete="off">
         <div class="pb-menus" style="max-height:46vh;overflow-y:auto;-webkit-overflow-scrolling:touch">${menuHtml}</div>
         <div class="pb-sum"></div><div class="text-xs text-gray-500">基本はカット90分、カット＋カラー180分です。所要時間は下で調整できます。</div>
+        <div class="pb-step"><span class="pb-no">＋</span>家族<span class="text-xs font-normal text-gray-500">（任意・同じ時間にまとめて入れます）</span></div>
+        <div class="text-xs text-gray-500">家族（2人目以降）のカットだけのメニューは、${famCutMin()}分で計算します。</div>
+        <div class="pb-fam space-y-2"></div>
+        <button type="button" class="pb-fam-add w-full py-2.5 border rounded-xl text-xs font-bold bg-white cursor-pointer">＋ 家族を追加</button>
         <div class="pb-step"><span class="pb-no">3</span>所要時間</div>
         <div class="flex items-center gap-2 text-sm"><input type="number" class="pb-dur w-24 p-2.5 border rounded-xl" value="60" min="30" step="30"><span>分</span></div>
         <div class="pb-step"><span class="pb-no">4</span>メモ<span class="text-xs font-normal text-gray-500">（任意）</span></div>
@@ -3557,6 +3579,19 @@ function showTab(tabName) {
       });
       msEl.addEventListener('input', applyMenuFilter);
       applyMenuFilter();
+      // 家族（2人目以降）：お名前とメニューを選ぶ。時間は自動で足される
+      const fam = [];
+      const famOpts = '<option value="">メニューを選ぶ</option>' + cats.map(c => '<optgroup label="' + esc(c) + '">' + allMenus.filter(m => (m.category || 'その他') === c).map(m => '<option value="' + m.id + '">' + esc(m.name) + '</option>').join('') + '</optgroup>').join('');
+      const famEl = w.querySelector('.pb-fam');
+      const famMenus = () => fam.map(f => ({ name: f.name.trim().replace(/[、：]/g, ' '), menu: allMenus.find(m => m.id === f.menuId) || null })).filter(f => f.menu && f.name);
+      const famDur = () => famMenus().reduce((s0, f) => s0 + familyMenuDur(f.menu), 0);
+      const renderFam = () => {
+        famEl.innerHTML = fam.map((f, i) => '<div class="p-2 border rounded-xl bg-emerald-50 space-y-1.5"><div class="flex gap-2 items-center"><input type="text" class="pb-fn flex-1 min-w-0 p-2 border rounded-lg bg-white text-sm" data-i="' + i + '" value="' + esc(f.name) + '" placeholder="家族' + (i + 2) + '人目のお名前"><button type="button" class="pb-fd text-xs text-red-500 font-bold px-2 cursor-pointer" data-i="' + i + '">削除</button></div><select class="pb-fm w-full p-2 border rounded-lg bg-white text-sm" data-i="' + i + '">' + famOpts + '</select></div>').join('');
+        famEl.querySelectorAll('.pb-fm').forEach(el => { const f = fam[+el.dataset.i]; el.value = f.menuId ? String(f.menuId) : ''; el.onchange = () => { f.menuId = el.value ? Number(el.value) : null; updMenuSum(); }; });
+        famEl.querySelectorAll('.pb-fn').forEach(el => { el.oninput = () => { fam[+el.dataset.i].name = el.value; updMenuSum(); }; });
+        famEl.querySelectorAll('.pb-fd').forEach(el => { el.onclick = () => { fam.splice(+el.dataset.i, 1); renderFam(); updMenuSum(); }; });
+      };
+      w.querySelector('.pb-fam-add').onclick = () => { if (fam.length >= 4) { notify('家族は4人まで追加できます。'); return; } fam.push({ name: '', menuId: null }); renderFam(); };
       const updMenuSum = () => {
         const checked = [...w.querySelectorAll('.pb-menus input:checked')];
         const sum = checked.reduce((s, c) => s + Number(c.dataset.time), 0);
@@ -3564,7 +3599,8 @@ function showTab(tabName) {
         let basic = sum;
         if (names.includes('カット') && names.includes('カラー')) basic = Math.max(180, sum - 30);
         else if (names.includes('カット') && basic < 90 && !names.includes('前髪')) basic = 90;
-        if (sum) durEl.value = Math.ceil(basic / 30) * 30;
+        const fd = famDur();
+        if (sum || fd) durEl.value = Math.ceil(((sum ? basic : 0) + fd) / 30) * 30;
         const sumEl = w.querySelector('.pb-sum');
         sumEl.innerHTML = checked.length
           ? '✅ 選択中：' + checked.map(c => esc(c.value) + '（' + Number(c.dataset.time) + '分）').join('／') + '<button type="button" class="pb-clear">選択を消す</button>'
@@ -3584,16 +3620,18 @@ function showTab(tabName) {
         let kana = kanaClean(kaEl.value);
         if (kana === null) { notify('ふりがなは、ひらがなかカタカナで入れてください。'); return; }
         if (!kana) kana = kanaFor(name, w.querySelector('.pb-phone').value.trim());
+        if (fam.some(f => !f.name.trim() || !f.menuId)) { notify('家族のお名前とメニューを入れてください。不要な場合は「削除」を押してください。'); return; }
         const dur = Math.max(30, parseInt(durEl.value, 10) || 30);
         if (!isSlotFree(date, t, dur)) { notify('その時間帯には、すでに予約か消し込みが入っています。時間を短くするか、別の時間にしてください。'); return; }
         const keys = coveredTimes(t, dur).map(x => slotKey(date, x));
         const menus = [...w.querySelectorAll('.pb-menus input:checked')].map(c => c.value).join(' / ');
+        const fmList = famMenus(), famTxt = fmList.length ? FAM_SEP + fmList.map(f => f.name + '：' + f.menu.name).join('、') : '';
         let email = cleanEmail(w.querySelector('.pb-email').value);
         if (!email) { const kk0 = state.kartes[karteIndex(name, w.querySelector('.pb-phone').value.trim())]; if (kk0 && kk0.email) email = kk0.email; }
         if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { notify('メールアドレスの形を確認してください。（例：abc@example.com）'); return; }
         const data = {
           id: Math.floor(100000 + Math.random() * 900000), ref: newCode(), name, phone: w.querySelector('.pb-phone').value.trim(), email,
-          date, time: t, menu: menus || 'お電話でのご予約', note: w.querySelector('.pb-note').value.trim().slice(0, 300),
+          date, time: t, menu: (menus || 'お電話でのご予約') + famTxt, note: w.querySelector('.pb-note').value.trim().slice(0, 300),
           dur, slots: keys, source: '電話', createdAt: Date.now()
         };
         if (kana) data.kana = kana;
@@ -3695,9 +3733,11 @@ function showTab(tabName) {
 
       let total = 0;
       state.reservations.forEach(r => {
+        const pt = resMenuParts(r);
         allMenus.forEach(m => {
-          if (r.menu.includes(m.name)) total += m.price;
+          if (pt.mainTxt.includes(m.name)) total += m.price;
         });
+        pt.fam.forEach(f => { const m = allMenus.find(x => x.name === f.menu); if (m) total += Number(m.price) || 0; });
       });
       const salesTotalEl = document.getElementById('dash-sales-total');
       if (salesTotalEl) salesTotalEl.innerText = `¥${total.toLocaleString()}`;
@@ -3793,7 +3833,7 @@ function showTab(tabName) {
       try { await cloud.book(rid, data, keys); }
       catch (err) {
         if (!data.kana) throw err;
-        const d2 = Object.assign({}, data); delete d2.kana; delete d2.family;
+        const d2 = Object.assign({}, data); delete d2.kana;
         await cloud.book(rid, d2, keys);
         delete data.kana;
         console.warn('ふりがなは予約に保存できませんでした（Firestoreのルールの確認が必要です）');
@@ -4551,7 +4591,7 @@ function showTab(tabName) {
       if (resId != null && !r) { notify('予約が見つかりません。'); return; }
       const v = r ? visitFor(r.id) : null;
       co = { resId: r ? r.id : null, visitId: v ? v.id : null, fixed: !!r, name: r ? r.name : '', phone: r ? (r.phone || '') : '', date: r ? r.date : ymd(new Date()), cart: v ? v.items.map(x => ({ ...x })) : [], tab: 'tech', genre: null };
-      if (r && !v) String(r.menu || '').split(' / ').forEach(nm => { const m = allMenus.find(x => x.name === nm.trim()); if (m) co.cart.push({ n: m.name, p: m.price, q: 1 }); });
+      if (r && !v) resItems(r).forEach(x => co.cart.push({ n: x.n, p: x.p, q: 1 }));
       const old = document.getElementById('co-overlay'); if (old) old.remove();
       const w = document.createElement('div');
       w.id = 'co-overlay';
