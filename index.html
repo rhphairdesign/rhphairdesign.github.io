@@ -19,6 +19,10 @@
     @import url('https://fonts.googleapis.com/css2?family=Jost:wght@300;400&family=Zen+Kaku+Gothic+New:wght@400;500;700&family=Noto+Sans+JP:wght@400;500;700&display=swap');
     body { font-family: 'Zen Kaku Gothic New','Hiragino Sans','Yu Gothic','Noto Sans JP', sans-serif; }
     .modal-bg { background-color: rgba(0, 0, 0, 0.65); }
+    button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    #hdr-admin { min-width: 44px; min-height: 44px; }
+    #admin-login-btn:active, #hdr-admin:active { transform: scale(0.97); }
+    #admin-login-btn:disabled { opacity: 0.65; }
     .hidden { display: none !important; }
     .nw { white-space: nowrap; }
     .atab-off { display: none !important; }
@@ -1267,7 +1271,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/14-c）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/14-d）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1557,10 +1561,10 @@
         <h3 class="font-bold text-gray-800">店舗管理ログイン</h3>
         <p class="text-xs text-gray-500 mt-1">お店のパスワードを入力してください</p>
       </div>
-      <input type="password" id="admin-pin" placeholder="パスワードを入力" class="w-full text-center text-xl tracking-widest p-3 border-2 border-amber-400 rounded-2xl mb-4 font-mono" onkeypress="if(event.key==='Enter') verifyAdminPin()">
+      <input type="password" id="admin-pin" placeholder="パスワードを入力" autocomplete="current-password" enterkeyhint="go" class="w-full text-center text-xl tracking-widest p-3 border-2 border-amber-400 rounded-2xl mb-4 font-mono" onkeypress="if(event.key==='Enter') verifyAdminPin(document.getElementById('admin-login-btn'))">
       <div class="flex gap-2">
-        <button type="button" onclick="closeAdminAuth()" class="flex-1 py-3 bg-gray-200 text-gray-700 rounded-2xl text-xs font-bold cursor-pointer">キャンセル</button>
-        <button type="button" onclick="verifyAdminPin()" class="flex-1 py-3 bg-amber-500 text-slate-900 rounded-2xl text-xs font-bold shadow cursor-pointer">認証</button>
+        <button type="button" onclick="closeAdminAuth()" class="flex-1 py-4 bg-gray-200 text-gray-700 rounded-2xl text-sm font-bold cursor-pointer">キャンセル</button>
+        <button type="button" id="admin-login-btn" onclick="verifyAdminPin(this)" class="flex-1 py-4 bg-amber-500 text-slate-900 rounded-2xl text-sm font-bold shadow cursor-pointer">認証</button>
       </div>
     </div>
   </div>
@@ -1803,15 +1807,20 @@ function showTab(tabName) {
       document.getElementById('auth-modal').classList.add('hidden');
     }
 
-    async function verifyAdminPin() {
+    async function verifyAdminPin(btn) {
       const pw = document.getElementById('admin-pin').value;
-      if (!pw) return;
+      if (!pw) { notify('パスワードを入力してください。'); return; }
+      if (btn && btn.disabled) return;
+      if (!cloud.login) { notify('まだ読み込み中です。少し待ってから、もう一度押してください。'); return; }
+      if (btn) { btn.disabled = true; btn.textContent = '認証中…'; }
       try {
         await cloud.login(pw);
       } catch (err) {
         console.error(err);
         notify('ログインできませんでした。パスワードをご確認ください。\n（' + errText(err) + '）');
         return;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '認証'; }
       }
       closeAdminAuth();
       document.getElementById('admin-pin').value = '';
