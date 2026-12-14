@@ -782,6 +782,8 @@
           </div>
         </div>
 
+        <div id="selected-list" class="mt-3 space-y-1.5"></div>
+
         <button type="button" id="to-calendar-btn" onclick="openCalendarModal()" disabled="" class="w-full mt-4 py-4 bg-gray-200 text-gray-400 font-bold rounded-2xl text-base transition cursor-not-allowed shadow-sm">📅 先にメニューを選んでください</button>
       </div>
 
@@ -1271,7 +1273,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/14-d）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/14-e）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1949,7 +1951,12 @@ function showTab(tabName) {
     function setMenus(list) { return (list || []).filter(isSetMenu); }
     function applySetSelection(ids, id, mode) {
       if (mode === 'only') return [id];
+      if (mode === 'remove') return ids.filter(x => x !== id);
       return ids.includes(id) ? [...ids] : [...ids, id];
+    }
+    function removeSelectedMenu(id) {
+      state.selectedMenuIds = applySetSelection(state.selectedMenuIds, id, 'remove');
+      renderMenuList();
     }
     // 部品価格（追加価格ベース）: マイクロバブル1100 / スパ1500 / ツボ押し3700(1500+2200) / 頭皮用トリートメント+シャンプー1100
     function setComponents(m) {
@@ -2040,7 +2047,7 @@ function showTab(tabName) {
           + (m.desc ? '<em class="set-desc">' + esc(m.desc) + '</em>' : '')
           + '<div class="set-meta"><span class="set-time">所要時間 約 ' + (Number(m.time) || 0) + ' 分</span><div class="set-pricebox">' + setPriceHtml(m) + '</div></div>'
           + '<div class="set-btns"><button type="button" class="set-btn-main" onclick="selectSetMenu(' + m.id + ',\'only\')">このメニューで予約</button>'
-          + '<button type="button" class="set-btn-sub' + (on ? ' added' : '') + '" onclick="selectSetMenu(' + m.id + ',\'add\')">' + (on ? '追加済み ✓' : 'メニューを追加して予約') + '</button></div></div>';
+          + '<button type="button" class="set-btn-sub' + (on ? ' added' : '') + '" onclick="selectSetMenu(' + m.id + ',\'' + (on ? 'remove' : 'add') + '\')">' + (on ? '選択を解除する' : 'メニューを追加して予約') + '</button></div></div>';
       }).join('') + '</div>';
       c.querySelectorAll('b, em').forEach(phraseWrap);
       applyMenuView();
@@ -2049,6 +2056,7 @@ function showTab(tabName) {
       state.selectedMenuIds = applySetSelection(state.selectedMenuIds, id, mode);
       renderMenuList();
       if (mode === 'only') openCalendarModal();
+      else if (mode === 'remove') showToast('解除しました', '選択から外しました。');
       else showToast('追加しました', '下の「日付・時間を選ぶ」から進めます。');
     }
 
@@ -2168,6 +2176,10 @@ function showTab(tabName) {
       const totalPrice = selected.reduce((sum, m) => sum + m.price, 0) + familyPrice();
 
       document.getElementById('selected-count').innerText = selected.length + familyList().length;
+      const sl = document.getElementById('selected-list');
+      if (sl) sl.innerHTML = selected.map(m =>
+        '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-amber-200 bg-amber-50 text-xs"><span class="font-bold text-gray-800">' + esc(m.name) + '</span>'
+        + '<button type="button" onclick="removeSelectedMenu(' + m.id + ')" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-red-200 text-red-600 font-bold cursor-pointer">解除</button></div>').join('');
       document.getElementById('total-time').innerText = totalTime;
       document.getElementById('total-price').innerText = totalPrice.toLocaleString();
 
