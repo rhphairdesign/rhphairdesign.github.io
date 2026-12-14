@@ -1273,7 +1273,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/14-e）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/14-g）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1617,6 +1617,7 @@
       cache: {}, save: null,
       setBlockMemos(m) { state.blockMemos = m; renderAdminCalendar(); },
       setNewlog(m) { state.newlog = m; renderAdminCalendar(); },
+      setHpres(a) { state.hpres = a; renderAdminCalendar(); },
       setSlots(m, b) { state.slots = m; state.blocks = b || {}; renderAdminCalendar(); if (typeof renderWaitlistAdmin === 'function') renderWaitlistAdmin(); },
       setReservations(a) { state.reservations = a; reservationsLoaded = true; renderReservations(); updateDashboard(); renderAdminCalendar(); if (typeof maybeAutoRemind === 'function') maybeAutoRemind(); },
       setWaitlist(a) { waitItems = a || []; waitErrorMsg = ''; renderWaitlistAdmin(); maybeDeleteExpiredWait(); },
@@ -1684,6 +1685,7 @@
       blocks: {},
       blockMemos: {},
       newlog: {},
+      hpres: [],
       booking: { ...DEFAULT_BOOKING },
       lastExt: { days: {}, periods: [] },
       activeCategory: "すべて",
@@ -3039,7 +3041,8 @@ function showTab(tabName) {
       Object.keys(state.newlog || {}).forEach(id => {
         const x = state.newlog[id];
         if (!x || x.seen === true || String(x.kind || '').indexOf('hp_') !== 0 || !x.date) return;
-        out.push({ id, kind: x.kind, date: x.date, time: x.time || '', name: x.name || '', menu: x.menu || '', ts: Number(x.createdAt || 0) });
+        if (x.kind === 'hp_book' && (state.hpres || []).some(h => h.no === id.slice(3) && h.status === 'conflict')) return;
+        out.push({ id, kind: x.kind, date: x.date, time: x.time || '', name: x.name || '', menu: x.menu || '', status: x.status || '', ts: Number(x.createdAt || 0) });
       });
       state.reservations.forEach(r => {
         if (r.source === '電話' || !(Number(r.createdAt || 0) >= NEW_START)) return;
@@ -3059,12 +3062,38 @@ function showTab(tabName) {
       const isClose = String(i.kind).indexOf('close_') === 0, c = isClose ? 'bg-violet-100 text-violet-800' : i.kind === 'web_book' ? 'bg-sky-100 text-sky-800' : (i.kind === 'hp_book' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700');
       return `<div class="flex gap-2 items-center text-xs p-2 rounded-xl border bg-amber-50 border-amber-300"><div class="min-w-0 flex-1 break-words cursor-pointer" onclick="jumpNew('${i.date}')"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500 text-white">NEW</span> <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${c}">${esc(NEW_LABEL[i.kind] || i.kind)}</span><div class="font-bold mt-0.5">${withDate ? esc(i.date.slice(5).replace('-', '/')) + ' ' : ''}${esc(i.time)}〜 ${esc(i.name)}${i.name ? ' 様' : ''}</div>${i.menu ? '<div class="text-gray-500">' + esc(i.menu) + '</div>' : ''}</div><button type="button" onclick="ackNewItems(['${i.id}'])" class="shrink-0 px-3 py-2 bg-slate-800 text-white font-bold rounded-lg cursor-pointer">${isClose ? '閉じる' : '確認'}</button></div>`;
     }
+    function hpConflicts() {
+      const todayS = ymd(new Date());
+      return (state.hpres || []).filter(h => h.status === 'conflict' && h.date >= todayS)
+        .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    }
+    function hpConflictRowHtml(h, withDate) {
+      return `<div class="flex gap-2 items-center text-xs p-2 rounded-xl border bg-red-50 border-red-400"><div class="min-w-0 flex-1 break-words cursor-pointer" onclick="jumpNew('${h.date}')"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-600 text-white">被りあり</span> <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">ホットペッパー予約</span><div class="font-bold mt-0.5">${withDate ? esc(h.date.slice(5).replace('-', '/')) + ' ' : ''}${esc(h.time)}〜 ${esc(h.name)} 様</div>${h.menu ? '<div class="text-gray-500">' + esc(h.menu) + '</div>' : ''}<div class="text-red-700">既存の予約と重なっています。調整後に消し込みを入れてください。</div></div><div class="flex flex-col gap-1.5 shrink-0"><button type="button" onclick="resolveHpConflict('${h.no}')" class="px-3 py-2 bg-red-600 text-white font-bold rounded-lg cursor-pointer">消し込みを入れる</button><button type="button" onclick="markHpManual('${h.no}')" class="px-3 py-2 bg-white border border-gray-300 text-gray-700 font-bold rounded-lg cursor-pointer">手で入れた</button></div></div>`;
+    }
+    async function resolveHpConflict(no) {
+      const h = (state.hpres || []).find(x => x.no === no); if (!h) return;
+      try {
+        await cloud.block(h.keys || [], h.date, 'ホットペッパー ' + h.name + ' (' + h.no + ')');
+        await cloud.hpResolve(no, 'booked');
+        showToast('消し込みを入れました', 'ホットペッパー予約の時間をふさぎました。');
+      } catch (err) {
+        console.error(err);
+        notify(String(err && err.message) === 'taken'
+          ? 'まだ時間が重なっています。既存の予約を調整してから、もう一度押してください。手で消し込み済みなら「手で入れた」を押してください。'
+          : '消し込みを入れられませんでした。\n（' + errText(err) + '）');
+      }
+    }
+    async function markHpManual(no) {
+      if (!(await askDialog({ title: '対応済みにしますか？', message: '手で消し込みを入れた場合だけ押してください。\nホットペッパーでキャンセルされたとき、その消し込みを自動で外します。', ok: '対応済みにする' }))) return;
+      try { await cloud.hpResolve(no, 'manual'); showToast('対応済みにしました', 'キャンセル時は消し込みを自動で外します。'); }
+      catch (err) { console.error(err); notify('記録できませんでした。\n（' + errText(err) + '）'); }
+    }
     function renderNewBox() {
       const el = document.getElementById('new-box');
       if (!el) return;
-      const items = newItems();
-      if (!items.length) { el.innerHTML = ''; return; }
-      el.innerHTML = `<div class="bg-white border-2 border-amber-400 rounded-2xl p-3 shadow-sm"><div class="flex items-center justify-between mb-2"><div class="font-bold text-sm">🔔 新着 <span class="px-2 py-0.5 rounded-full bg-red-500 text-white text-xs">${items.length}</span></div><button type="button" onclick="ackNewItems(null)" class="px-3 py-1.5 bg-gray-200 text-gray-700 text-xs font-bold rounded-lg cursor-pointer">すべて確認</button></div><div class="space-y-1.5" style="max-height:260px;overflow-y:auto">${items.map(i => newRowHtml(i, true)).join('')}</div></div>`;
+      const items = newItems(), conflicts = hpConflicts();
+      if (!items.length && !conflicts.length) { el.innerHTML = ''; return; }
+      el.innerHTML = `<div class="bg-white border-2 ${conflicts.length ? 'border-red-500' : 'border-amber-400'} rounded-2xl p-3 shadow-sm"><div class="flex items-center justify-between mb-2"><div class="font-bold text-sm">🔔 新着 <span class="px-2 py-0.5 rounded-full bg-red-500 text-white text-xs">${items.length + conflicts.length}</span></div><button type="button" onclick="ackNewItems(null)" class="px-3 py-1.5 bg-gray-200 text-gray-700 text-xs font-bold rounded-lg cursor-pointer">すべて確認</button></div><div class="space-y-1.5" style="max-height:320px;overflow-y:auto">${conflicts.map(h => hpConflictRowHtml(h, true)).join('')}${items.map(i => newRowHtml(i, true)).join('')}</div></div>`;
     }
     function jumpNew(d) { if (calMode === 'time') { calMode = 'res'; timeEdit = null; } else if (calMode === 'hol' && !holDirty()) { calMode = 'res'; holDraft = null; } const p = d.split('-'); calMonth = new Date(+p[0], +p[1] - 1, 1); calSelected = d; renderReservations(); }
     async function ackNewItems(ids) {
@@ -3314,7 +3343,7 @@ function showTab(tabName) {
       const ruleNote = (() => { const p = []; const lm = dayOpt(calSelected, 'lm'), fm = dayOpt(calSelected, 'fm'); if (lm === 'on') p.push('最終予約時刻：この日だけ使う（閉店 ' + (dayOpt(calSelected, 'ca') || '') + '）'); if (lm === 'off') p.push('最終予約時刻：この日だけ使わない'); if (fm === 'on') p.push('空き絞り込み：この日だけオン'); if (fm === 'off') p.push('空き絞り込み：この日だけオフ'); return p.length ? `<p class="text-[11px] text-slate-700 mb-1">${esc(p.join('／'))}</p>` : ''; })();
       const hoursNote0 = customHours(calSelected) ? `<p class="text-[11px] text-slate-700 mb-1">この日の営業時間：${esc(state.dayHours[calSelected].from)}〜${esc(state.dayHours[calSelected].to)}（最後の開始時刻）</p>` : '';
       const hoursNote = hoursNote0 + ruleNote;
-      h += `<div class="mt-3 bg-white border rounded-2xl p-3 shadow-sm"><div class="font-bold text-sm mb-1">${calSelected} のご予約${closedNow ? '（休業日）' : ''}</div><p class="text-[10px] text-gray-400 mb-1">休みや営業時間を変えるときは、上の「休日設定」「時間設定」を使います。</p>${hoursNote}${renderLastExtPanel(calSelected)}${newItems().filter(i => i.date === calSelected).map(i => newRowHtml(i, false)).join('')}<p class="text-[10px] text-gray-500 mb-2">ホットペッパー等で埋まった時間は「消し込み」を押すと、こちらの予約画面でも埋まります。</p><div class="space-y-1.5">` + times.map(t => {
+      h += `<div class="mt-3 bg-white border rounded-2xl p-3 shadow-sm"><div class="font-bold text-sm mb-1">${calSelected} のご予約${closedNow ? '（休業日）' : ''}</div><p class="text-[10px] text-gray-400 mb-1">休みや営業時間を変えるときは、上の「休日設定」「時間設定」を使います。</p>${hoursNote}${renderLastExtPanel(calSelected)}${hpConflicts().filter(h => h.date === calSelected).map(h => hpConflictRowHtml(h, false)).join('')}${newItems().filter(i => i.date === calSelected).map(i => newRowHtml(i, false)).join('')}<p class="text-[10px] text-gray-500 mb-2">ホットペッパー等で埋まった時間は「消し込み」を押すと、こちらの予約画面でも埋まります。</p><div class="space-y-1.5">` + times.map(t => {
         const rs = dayRes.filter(r => r.time === t);
         if (rs.length) return rs.map(r => row(t, `<div class="min-w-0 flex-1 break-words cursor-pointer" onclick="openCheckout(${r.id})"><div class="font-bold">${esc(r.name)} 様 ${visitFor(r.id) ? '<span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-emerald-600 text-white">会計済</span> ' : ''}<span class="font-normal text-gray-500">(${esc(r.phone || '電話番号なし')})</span>${r.source ? ` <span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-200">${esc(r.source)}</span>` : ''}${((state.newlog || {})['close_' + r.rid] || {}).seen === true ? ' <span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">SB閉じ済</span>' : ''}</div><div class="text-gray-600">${esc(r.menu)}${r.dur ? `（${r.dur}分）` : ''}</div>${r.note ? `<div class="text-amber-700">📝 ${esc(r.note)}</div>` : ''}</div>` + '<div class="flex flex-col gap-1.5 shrink-0">' + btn('bg-amber-500 text-slate-900', `openCheckout(${r.id})`, '会計') + btn('bg-sky-100 text-sky-800', `openKarteFor(${r.id})`, 'カルテ') + btn('bg-violet-100 text-violet-800', `adjustTimeRes(${r.id})`, '時間調整') + btn('bg-red-100 text-red-600 leading-tight', `deleteReservation(${r.id})`, '予約を<br>取り消す') + '</div>', 'bg-amber-50 border-amber-200')).join('');
         const k = slotKey(calSelected, t), v = state.slots[k];
@@ -5459,6 +5488,10 @@ renderWaitlistAdmin();
         const m = {}; snap.forEach(d => { m[d.id] = d.data(); });
         cloud.setNewlog(m);
       }, err => console.error(err)));
+      unsubs.push(onSnapshot(col('hpres'), snap => {
+        const a = []; snap.forEach(d => a.push({ ...d.data(), no: d.id }));
+        cloud.setHpres(a);
+      }, err => console.error(err)));
       unsubs.push(onSnapshot(col('waitlist'), snap => {
         const a = []; snap.forEach(d => a.push({ ...d.data(), id: d.id }));
         a.sort((x, y) => (x.createdAt || 0) - (y.createdAt || 0));
@@ -5474,12 +5507,19 @@ renderWaitlistAdmin();
       ids.forEach(x => b.set(doc(col('newlog'), x.id), { kind: x.kind, seen: true, ackAt: Date.now() }, { merge: true }));
       await b.commit();
     };
+    cloud.hpResolve = async (no, status) => {
+      const b = writeBatch(db);
+      b.update(doc(col('hpres'), no), { status });
+      b.set(doc(col('newlog'), 'hp_' + no), { kind: 'hp_book', seen: true, ackAt: Date.now() }, { merge: true });
+      await b.commit();
+    };
     cloud.logout = async () => {
       unsubs.forEach(u => u()); unsubs = [];
       await signOut(auth);
       cloud.setReservations([]);
       cloud.setBlockMemos({});
       cloud.setNewlog({});
+      cloud.setHpres([]);
       cloud.setWaitlist([]);
       delete cloud.cache['rhp_kartes_nocoup'];
       delete cloud.cache['rhp_products_nocoup']; delete cloud.cache['rhp_visits_nocoup']; delete cloud.cache['rhp_prodgenres_nocoup'];
