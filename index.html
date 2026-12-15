@@ -908,6 +908,52 @@
         </form>
         </div>
       </div>
+
+      <!-- 時間外予約の申請（承認制・キャンセル待ちとは別） -->
+      <div class="bg-white rounded-3xl p-5 shadow-sm border border-gray-200 mb-6">
+        <button type="button" id="overtime-toggle" onclick="toggleOvertimeForm()" aria-expanded="false" class="w-full py-3.5 bg-white border-2 border-violet-400 text-violet-800 font-bold rounded-2xl text-sm cursor-pointer">時間外予約の申請（承認制・時間外料金あり）</button>
+        <div id="overtime-body" class="hidden mt-4">
+        <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2">
+          <span class="w-6 h-6 rounded-full bg-violet-600 text-white text-xs flex items-center justify-center font-bold">外</span>
+          時間外予約の申請
+        </h3>
+        <p class="text-xs text-gray-500 mb-4">通常の最終受付より後の時間に入りたい方のための申請です。お店が承認した場合のみご予約が確定します。受付は前日までです。時間外料金は所要時間により、90分以下 +¥1,100／180分以下 +¥2,200／それ以上 +¥3,300 が目安です（正確な合計はメニュー選択時に表示します）。</p>
+        <form id="overtime-form" onsubmit="submitOvertime(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">お名前（フルネーム）</label>
+            <input type="text" id="ot-name" required placeholder="山田 太郎" class="w-full p-3 border rounded-xl text-sm bg-gray-50">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">お電話番号</label>
+            <input type="tel" id="ot-phone" required placeholder="09012345678" class="w-full p-3 border rounded-xl text-sm bg-gray-50">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">メールアドレス</label>
+            <input type="text" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" id="ot-email" required placeholder="example@email.com" onblur="this.value = cleanEmail(this.value)" class="w-full p-3 border rounded-xl text-sm bg-gray-50">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">希望日（明日以降）</label>
+            <input type="date" id="ot-date" required class="w-full p-3 border rounded-xl text-sm bg-gray-50">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">何時以降なら大丈夫ですか</label>
+            <select id="ot-after" class="w-full p-3 border rounded-xl text-sm bg-gray-50"></select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">希望メニュー</label>
+            <select id="ot-menu" onchange="updateOvertimePrice()" class="w-full p-3 border rounded-xl text-sm bg-gray-50"></select>
+            <p id="ot-price-note" class="text-xs font-bold text-violet-800 mt-2"></p>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">備考（任意）</label>
+            <textarea id="ot-note" maxlength="300" rows="2" placeholder="例：仕事の都合で19時半以降しか行けません" class="w-full p-3 border rounded-xl text-sm bg-gray-50"></textarea>
+          </div>
+          <p id="ot-status" class="text-xs font-bold"></p>
+          <button type="submit" id="ot-submit" class="w-full py-4 bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-2xl shadow-md text-sm transition cursor-pointer">時間外予約を申請する</button>
+          <button type="button" onclick="toggleOvertimeForm()" class="w-full py-2.5 bg-gray-100 text-gray-600 font-bold rounded-2xl text-xs cursor-pointer">閉じる</button>
+        </form>
+        </div>
+      </div>
     </div>
 
     <!-- TAB 3: お客様用 予約確認・キャンセル画面 -->
@@ -1107,6 +1153,25 @@
           <div id="waitlist-admin-list" class="space-y-3"><p class="text-xs text-gray-400 py-3 text-center">キャンセル待ちはありません。</p></div>
         </div>
 
+
+        <!-- 時間外予約の申請一覧（キャンセル待ちとは別） -->
+        <div data-atab="yoyaku" class="bg-white rounded-3xl p-5 shadow-sm border">
+          <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2">
+            <i class="fa-solid fa-moon text-violet-600"></i> 時間外予約の申請
+          </h3>
+          <p class="text-xs text-gray-500 mb-3">承認制です。開始時刻を決めて「承認」すると通常の予約として登録されます。連絡はメールアプリ／文面コピーで送ってください（自動送信しません）。</p>
+          <div class="p-3 border rounded-xl bg-violet-50 space-y-2 mb-3 text-xs">
+            <div class="font-bold text-gray-700">時間外料金の設定</div>
+            <div class="grid grid-cols-3 gap-2">
+              <div><label class="block font-bold text-gray-700 mb-1">90分以下（円）</label><input type="number" id="ot-fee90" min="0" step="100" class="w-full p-2.5 border rounded-xl bg-white"></div>
+              <div><label class="block font-bold text-gray-700 mb-1">180分以下（円）</label><input type="number" id="ot-fee180" min="0" step="100" class="w-full p-2.5 border rounded-xl bg-white"></div>
+              <div><label class="block font-bold text-gray-700 mb-1">それ以上（円）</label><input type="number" id="ot-feeover" min="0" step="100" class="w-full p-2.5 border rounded-xl bg-white"></div>
+            </div>
+            <button type="button" onclick="saveOvertimeSettings()" class="w-full py-2.5 bg-violet-600 text-white font-bold rounded-xl cursor-pointer">時間外料金を保存</button>
+          </div>
+          <div id="overtime-admin-list" class="space-y-3"><p class="text-xs text-gray-400 py-3 text-center">時間外予約の申請はありません。</p></div>
+        </div>
+
         <!-- ダッシュボード -->
         <div data-atab="yoyaku" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
@@ -1273,7 +1338,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/15-b）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-a）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1323,7 +1388,7 @@
                 <div><label class="block font-bold text-gray-700 mb-1">開始日</label><input type="date" id="ext-period-from" class="w-full p-2.5 border rounded-xl bg-white"></div>
                 <div><label class="block font-bold text-gray-700 mb-1">終了日</label><input type="date" id="ext-period-to" class="w-full p-2.5 border rounded-xl bg-white"></div>
                 <div><label class="block font-bold text-gray-700 mb-1">対象メニュー</label>
-                  <select id="ext-period-target" class="w-full p-2.5 border rounded-xl bg-white">
+                  <select id="ext-period-target" onchange="syncExtPeriodFixed()" class="w-full p-2.5 border rounded-xl bg-white">
                     <option value="all">全部</option><option value="dur180">180分以上だけ</option><option value="dur90">90分以下だけ</option>
                     <option value="カット">カットだけ</option><option value="カラー">カラー系だけ</option><option value="パーマ">パーマだけ</option><option value="縮毛矯正">縮毛矯正だけ</option>
                   </select></div>
@@ -1624,10 +1689,12 @@
       setBlockMemos(m) { state.blockMemos = m; renderAdminCalendar(); },
       setNewlog(m) { state.newlog = m; renderAdminCalendar(); },
       setHpres(a) { state.hpres = a; renderAdminCalendar(); },
-      setSlots(m, b) { state.slots = m; state.blocks = b || {}; renderAdminCalendar(); if (typeof renderWaitlistAdmin === 'function') renderWaitlistAdmin(); },
-      setReservations(a) { state.reservations = a; reservationsLoaded = true; renderReservations(); updateDashboard(); renderAdminCalendar(); if (typeof maybeAutoRemind === 'function') maybeAutoRemind(); },
+      setSlots(m, b) { state.slots = m; state.blocks = b || {}; renderAdminCalendar(); if (typeof renderWaitlistAdmin === 'function') renderWaitlistAdmin(); if (typeof renderOvertimeAdmin === 'function') renderOvertimeAdmin(); },
+      setReservations(a) { state.reservations = a; reservationsLoaded = true; renderReservations(); updateDashboard(); renderAdminCalendar(); if (typeof renderOvertimeAdmin === 'function') renderOvertimeAdmin(); if (typeof maybeAutoRemind === 'function') maybeAutoRemind(); },
       setWaitlist(a) { waitItems = a || []; waitErrorMsg = ''; renderWaitlistAdmin(); maybeDeleteExpiredWait(); },
       setWaitError(msg) { waitErrorMsg = msg || ''; renderWaitlistAdmin(); },
+      setOvertime(a) { overtimeItems = a || []; overtimeErrorMsg = ''; renderOvertimeAdmin(); },
+      setOvertimeError(msg) { overtimeErrorMsg = msg || ''; renderOvertimeAdmin(); },
       get(key) { return key in this.cache ? this.cache[key] : null; },
       set(key, val) {
         this.cache[key] = val;
@@ -1694,6 +1761,7 @@
       hpres: [],
       booking: { ...DEFAULT_BOOKING },
       lastExt: { days: {}, periods: [] },
+      overtimeSettings: { fee90: 1100, fee180: 2200, feeOver: 3300 },
       activeCategory: "すべて",
       selectedMenuIds: [],
       selectedDate: null,
@@ -2163,7 +2231,8 @@ function showTab(tabName) {
     // 会計に入れる項目（家族分は「メニュー名（お名前様）」で別行にする）
     function resItems(r) {
       const { main, fam } = resMenuParts(r), out = [];
-      main.forEach(nm => { const m = allMenus.find(x => x.name === nm); if (m) out.push({ n: m.name, p: Number(m.price) || 0 }); });
+      main.forEach(nm => { const m = allMenus.find(x => x.name === nm) || allMenus.find(x => x.name === nm.replace(/（時間外）$/, '')); if (m) out.push({ n: nm, p: Number(m.price) || 0 }); });
+      if (Number(r && r.overtimeFee) > 0) out.push({ n: '時間外料金', p: Number(r.overtimeFee) });
       fam.forEach(f => { const m = allMenus.find(x => x.name === f.menu); if (m) out.push({ n: m.name + '（' + f.name + '様）', p: Number(m.price) || 0 }); });
       return out;
     }
@@ -2369,9 +2438,11 @@ function showTab(tabName) {
     // target: 'all'=全部 / 'dur180'=合計180分以上 / 'dur90'=合計90分以下 / それ以外はカテゴリ名
     function extFor(date) {
       const le = state.lastExt || { days: {}, periods: [] };
-      if (le.days && le.days[date]) return { ...le.days[date], src: 'day' };
       let found = null;
-      (le.periods || []).forEach(pr => { if (pr && pr.from <= date && date <= pr.to) found = { ...pr, src: 'period' }; });
+      if (le.days && le.days[date]) found = { ...le.days[date], src: 'day' };
+      else (le.periods || []).forEach(pr => { if (pr && pr.from <= date && date <= pr.to) found = { ...pr, src: 'period' }; });
+      // 対象「全部」では開始固定を使わない（メニューごとに基本最終受付が違うため固定時刻がずれる）
+      if (found && (found.target || 'all') === 'all') found.fixed = null;
       return found;
     }
     function extMatch(ext, dur, cat) {
@@ -3089,7 +3160,7 @@ function showTab(tabName) {
     // ---- 新着（ホットペッパー予約・キャンセル、Web予約）----
     const NEW_START = 1795875262000;
     const CLOSE_START = 1796310000000;
-    const NEW_LABEL = { close_web: 'SALON BOARDで枠を閉じる（Web予約）', close_tel: 'SALON BOARDで枠を閉じる（電話予約）', hp_book: 'ホットペッパー予約', hp_cancel: 'ホットペッパーキャンセル', hp_cancel_manual: 'ホットペッパーキャンセル（手で消し込み解除）', web_book: 'Web予約' };
+    const NEW_LABEL = { close_web: 'SALON BOARDで枠を閉じる（Web予約）', close_tel: 'SALON BOARDで枠を閉じる（電話予約）', hp_book: 'ホットペッパー予約', hp_cancel: 'ホットペッパーキャンセル', hp_cancel_manual: 'ホットペッパーキャンセル（手で消し込み解除）', web_book: 'Web予約', overtime_book: '時間外予約（承認済み）' };
     function newItems() {
       const out = [], todayS = ymd(new Date());
       Object.keys(state.newlog || {}).forEach(id => {
@@ -3102,13 +3173,13 @@ function showTab(tabName) {
         if (r.source === '電話' || !(Number(r.createdAt || 0) >= NEW_START)) return;
         const id = 'web_' + r.rid, a = (state.newlog || {})[id];
         if (a && a.seen === true) return;
-        out.push({ id, kind: 'web_book', date: r.date, time: r.time || '', name: r.name || '', menu: r.menu || '', ts: Number(r.createdAt || 0) });
+        out.push({ id, kind: r.source === '時間外' ? 'overtime_book' : 'web_book', date: r.date, time: r.time || '', name: r.name || '', menu: r.menu || '', ts: Number(r.createdAt || 0) });
       });
       state.reservations.forEach(r => {
         if (!(Number(r.createdAt || 0) >= CLOSE_START)) return;
         const id = 'close_' + r.rid, a = (state.newlog || {})[id];
         if (a && a.seen === true) return;
-        out.push({ id, kind: r.source === '電話' ? 'close_tel' : 'close_web', date: r.date, time: r.time || '', name: r.name || '', menu: r.menu || '', ts: Number(r.createdAt || 0) });
+        out.push({ id, kind: (r.source === '電話' || r.source === '時間外') ? 'close_tel' : 'close_web', date: r.date, time: r.time || '', name: r.name || '', menu: r.menu || '', ts: Number(r.createdAt || 0) });
       });
       return out.filter(i => i.date >= todayS).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
     }
@@ -3268,7 +3339,7 @@ function showTab(tabName) {
     function applyLastExtDay() {
       const rep = extRepFor(extUiTarget);
       const base = baseLimitFor(calSelected, rep.dur, rep.cat);
-      const fixed = (extUiFixed && extUiMins > 0 && base != null) ? toHHMM(base + extUiMins) : null;
+      const fixed = (extUiTarget !== 'all' && extUiFixed && extUiMins > 0 && base != null) ? toHHMM(base + extUiMins) : null;
       state.lastExt.days[calSelected] = { target: extUiTarget, mins: extUiMins, fixed, one: extUiOne };
       saveLastExt();
       showToast('✅ 最終受付を変更しました', calSelected + '：' + extTargetLabel(extUiTarget) + ' ' + (extUiMins >= 0 ? '+' : '') + extUiMins + '分' + (fixed ? '（開始固定 ' + fixed + '）' : ''));
@@ -3303,6 +3374,7 @@ function showTab(tabName) {
       const targetLabel = extTargetLabel(extUiTarget);
       let preview;
       if (repBase == null) preview = 'この日は基本の最終受付が未設定のため、延長の計算ができません。';
+      else if (extUiMins > 0 && extUiTarget === 'all') preview = `この設定だと：全部のメニューの最終受付が${extUiMins}分延びます（開始時刻は自由）${extUiOne ? '。延長枠に1件入ったら閉じます' : ''}。`;
       else if (extUiMins > 0 && extUiFixed) preview = `この設定だと：${toHHMM(repBase + extUiMins)}開始・${targetLabel}・1枠だけ開きます${extUiOne ? '（1件入ったら閉じます）' : ''}。対象外のメニューは基本どおりです。`;
       else if (extUiMins > 0) preview = `この設定だと：${targetLabel}の最終受付が${toHHMM(repBase + extUiMins)}までになります（基本${toHHMM(repBase)}＋${extUiMins}分）${extUiOne ? '。延長枠に1件入ったら閉じます' : ''}。`;
       else preview = `この設定だと：${targetLabel}の最終受付が${toHHMM(repBase + extUiMins)}までに短くなります（基本${toHHMM(repBase)}${extUiMins}分）。`;
@@ -3314,7 +3386,7 @@ function showTab(tabName) {
         <div class="flex flex-wrap gap-1.5">${EXT_TARGETS.map(([k, l]) => chip(extUiTarget === k, `extUiTarget='${k}';renderAdminCalendar()`, l)).join('')}</div>
         <div class="font-bold text-gray-700">② 基本の最終受付から、どれだけ延ばすか</div>
         <div class="flex flex-wrap gap-1.5 items-center">${[30, 60, 90, -30].map(m => chip(extUiMins === m, `extUiMins=${m};renderAdminCalendar()`, (m > 0 ? '+' : '') + m + '分')).join('')}
-          <label class="flex items-center gap-1 font-bold text-gray-700 ml-1"><input type="checkbox" class="w-4 h-4" ${extUiFixed ? 'checked' : ''} onchange="extUiFixed=this.checked;renderAdminCalendar()">開始時刻を固定（1枠だけ）</label>
+          <label class="flex items-center gap-1 font-bold ${extUiTarget === 'all' ? 'text-gray-400' : 'text-gray-700'} ml-1"><input type="checkbox" class="w-4 h-4" ${extUiFixed && extUiTarget !== 'all' ? 'checked' : ''} ${extUiTarget === 'all' ? 'disabled' : ''} onchange="extUiFixed=this.checked;renderAdminCalendar()">開始時刻を固定（1枠だけ）${extUiTarget === 'all' ? '（全部では使えません）' : ''}</label>
           <label class="flex items-center gap-1 font-bold text-gray-700"><input type="checkbox" class="w-4 h-4" ${extUiOne ? 'checked' : ''} onchange="extUiOne=this.checked;renderAdminCalendar()">1件入ったら閉じる</label>
         </div>
         <div class="p-2.5 rounded-lg bg-white border border-violet-300 text-violet-900 font-bold">${preview}</div>
@@ -3348,9 +3420,19 @@ function showTab(tabName) {
       const fixedOn = document.getElementById('ext-period-fixed-on').checked;
       const fixedTime = document.getElementById('ext-period-fixed').value;
       if (fixedOn && !/^\d{2}:\d{2}$/.test(fixedTime)) { notify('開始固定の時刻を入れてください。'); return; }
-      state.lastExt.periods.push({ id: 'p' + Date.now(), from, to, target, mins, fixed: fixedOn && mins > 0 ? fixedTime : null, one: document.getElementById('ext-period-one').checked });
+      state.lastExt.periods.push({ id: 'p' + Date.now(), from, to, target, mins, fixed: target !== 'all' && fixedOn && mins > 0 ? fixedTime : null, one: document.getElementById('ext-period-one').checked });
       saveLastExt();
       showToast('✅ 期間設定を追加しました', from + '〜' + to + '：' + extTargetLabel(target) + ' ' + (mins >= 0 ? '+' : '') + mins + '分');
+    }
+    function syncExtPeriodFixed() {
+      const t = document.getElementById('ext-period-target');
+      const cb = document.getElementById('ext-period-fixed-on');
+      const tm = document.getElementById('ext-period-fixed');
+      if (!t || !cb) return;
+      const all = t.value === 'all';
+      if (all) cb.checked = false;
+      cb.disabled = all;
+      if (tm) tm.disabled = all;
     }
     function deleteLastExtPeriod(id) {
       state.lastExt.periods = (state.lastExt.periods || []).filter(pr => pr.id !== id);
@@ -3902,6 +3984,7 @@ function showTab(tabName) {
           if (pt.mainTxt.includes(m.name)) total += m.price;
         });
         pt.fam.forEach(f => { const m = allMenus.find(x => x.name === f.menu); if (m) total += Number(m.price) || 0; });
+        total += Number(r.overtimeFee) || 0;
       });
       const salesTotalEl = document.getElementById('dash-sales-total');
       if (salesTotalEl) salesTotalEl.innerText = `¥${total.toLocaleString()}`;
@@ -4933,7 +5016,7 @@ remindAutoRunning = false;
 }
 
 // バックアップ復元
-const BK_LABEL = { admin: 'お客様データ・会計・カルテ', appdata: '設定', reservations: '予約', slots: '予約枠', refs: '予約コード', bmemo: '消し込みメモ', hpres: 'ホットペッパー予約', newlog: '新着', cpages: 'お客様ページ', waitlist: 'キャンセル待ち', kphotos: '写真'};
+const BK_LABEL = { admin: 'お客様データ・会計・カルテ', appdata: '設定', reservations: '予約', slots: '予約枠', refs: '予約コード', bmemo: '消し込みメモ', hpres: 'ホットペッパー予約', newlog: '新着', cpages: 'お客様ページ', waitlist: 'キャンセル待ち', overtime: '時間外予約の申請', kphotos: '写真'};
 let restorePayload = null;
 function renderBackupLast() {
 const el = document.getElementById('bk-last');
@@ -5074,6 +5157,7 @@ if (!info) return;
 const set = (id, v) => { const el = document.getElementById(id); if (el && v && (force ||!el.value)) el.value = v; };
 set('book-name', info.name); set('book-phone', info.phone); set('book-email', info.email); set('book-kana', info.kana);
 set('wl-name', info.name); set('wl-phone', info.phone); set('wl-email', info.email);
+set('ot-name', info.name); set('ot-phone', info.phone); set('ot-email', info.email);
 updateAutofillNote();
 }
 function applySavedCustomer(force) { const info = loadSavedCustomer(); if (info) fillCustomerForms(info, !!force); else updateAutofillNote(); }
@@ -5085,7 +5169,7 @@ el.classList.toggle('flex', has);
 }
 function clearSavedCustomer() {
 try { localStorage.removeItem(CUST_SAVE_KEY); } catch (e) {}
-['book-name', 'book-phone', 'book-email', 'book-kana', 'wl-name', 'wl-phone', 'wl-email'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+['book-name', 'book-phone', 'book-email', 'book-kana', 'wl-name', 'wl-phone', 'wl-email', 'ot-name', 'ot-phone', 'ot-email'].forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
 updateAutofillNote();
 showToast('入力を消しました', '別の方としてご予約いただけます。');
 }
@@ -5350,6 +5434,258 @@ renderWaitlistAdmin();
 });
 }
 
+// 時間外予約の申請・承認（キャンセル待ちとは別入口・別一覧・別コレクション）
+let overtimeItems = [];
+let overtimeErrorMsg = '';
+function overtimeFeeFor(dur, settings) {
+const st = settings || state.overtimeSettings || {};
+const fee90 = Number(st.fee90) >= 0 && st.fee90 !== undefined && st.fee90 !== null && st.fee90 !== '' ? Number(st.fee90) : 1100;
+const fee180 = Number(st.fee180) >= 0 && st.fee180 !== undefined && st.fee180 !== null && st.fee180 !== '' ? Number(st.fee180) : 2200;
+const feeOver = Number(st.feeOver) >= 0 && st.feeOver !== undefined && st.feeOver !== null && st.feeOver !== '' ? Number(st.feeOver) : 3300;
+const d = Number(dur) || 0;
+if (d <= 90) return fee90;
+if (d <= 180) return fee180;
+return feeOver;
+}
+function overtimeTomorrowYmd() { return addDaysYmd(ymd(new Date()), 1); }
+function overtimeDateOk(dateStr) { return !!dateStr && dateStr >= overtimeTomorrowYmd(); }
+function toggleOvertimeForm() {
+const body = document.getElementById('overtime-body');
+const btn = document.getElementById('overtime-toggle');
+if (!body) return;
+const open = body.classList.toggle('hidden') === false;
+if (btn) { btn.setAttribute('aria-expanded', open ? 'true' : 'false'); btn.textContent = open ? '時間外予約の申請を閉じる' : '時間外予約の申請（承認制・時間外料金あり）'; }
+if (open) { applySavedCustomer(); renderOvertimeFormOptions(); }
+}
+function renderOvertimeFormOptions() {
+const dateEl = document.getElementById('ot-date');
+if (dateEl) { dateEl.min = overtimeTomorrowYmd(); if (!dateEl.value || dateEl.value < dateEl.min) dateEl.value = dateEl.min; }
+const afterEl = document.getElementById('ot-after');
+if (afterEl && !afterEl.options.length) {
+let opts = '';
+for (let m = 960; m <= 1260; m += 30) opts += '<option value="' + toHHMM(m) + '"' + (m === 1140 ? ' selected' : '') + '>' + toHHMM(m) + '以降</option>';
+afterEl.innerHTML = opts;
+}
+const menuEl = document.getElementById('ot-menu');
+if (menuEl) {
+const cur = menuEl.value;
+const cats = orderedMenuCats(allMenus.map(m => m.category));
+menuEl.innerHTML = cats.map(c => '<optgroup label="' + esc(c) + '">' + allMenus.filter(m => (m.category || 'その他') === c).map(m => '<option value="' + esc(m.id) + '">' + esc(m.name) + '（約' + effectiveMenuDur(m) + '分・¥' + (Number(m.price) || 0).toLocaleString() + '）</option>').join('') + '</optgroup>').join('');
+if (cur && allMenus.some(m => String(m.id) === cur)) menuEl.value = cur;
+}
+updateOvertimePrice();
+}
+function overtimeSelectedMenu() {
+const el = document.getElementById('ot-menu');
+return el ? allMenus.find(m => String(m.id) === el.value) : null;
+}
+function updateOvertimePrice() {
+const note = document.getElementById('ot-price-note');
+if (!note) return;
+const menu = overtimeSelectedMenu();
+if (!menu) { note.textContent = ''; return; }
+const dur = effectiveMenuDur(menu);
+const fee = overtimeFeeFor(dur);
+const price = Number(menu.price) || 0;
+note.textContent = 'メニュー料金 ¥' + price.toLocaleString() + ' ＋ 時間外料金 ¥' + fee.toLocaleString() + ' ＝ 合計 ¥' + (price + fee).toLocaleString() + '（約' + dur + '分）';
+}
+async function submitOvertime(e) {
+e.preventDefault();
+const st = document.getElementById('ot-status');
+const btn = document.getElementById('ot-submit');
+const name = document.getElementById('ot-name').value.trim();
+const phone = document.getElementById('ot-phone').value.trim();
+const email = cleanEmail(document.getElementById('ot-email').value);
+const date = document.getElementById('ot-date').value;
+const after = document.getElementById('ot-after').value;
+const menu = overtimeSelectedMenu();
+const note = document.getElementById('ot-note').value.trim();
+const fail = msg => { if (st) { st.textContent = '⚠️ ' + msg; st.className = 'text-xs font-bold text-red-600'; } };
+if (!name || !phone) return fail('お名前とお電話番号を入れてください。');
+if (!email.includes('@')) return fail('メールアドレスをご確認ください。');
+if (!overtimeDateOk(date)) return fail('希望日は明日以降でお願いします（受付は前日までです）。');
+if (!/^\d{2}:\d{2}$/.test(after || '')) return fail('何時以降か選んでください。');
+if (!menu) return fail('希望メニューを選んでください。');
+if (!cloud.overtimeAdd) return fail('申請の準備ができていません。少し待ってからもう一度お試しください。');
+const dur = effectiveMenuDur(menu);
+const fee = overtimeFeeFor(dur);
+const price = Number(menu.price) || 0;
+const id = 'ot' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const data = { name, phone, email, date, after, menuId: menu.id, menuName: menu.name, menuTime: dur, menuPrice: price, overtimeFee: fee, totalPrice: price + fee, note, status: 'pending', createdAt: Date.now() };
+if (btn) btn.disabled = true;
+try {
+await cloud.overtimeAdd(id, data);
+saveCustomerInfo(name, phone, email);
+document.getElementById('overtime-form').reset();
+renderOvertimeFormOptions();
+applySavedCustomer(true);
+if (st) { st.textContent = '✅ 時間外予約を申請しました。お店が承認したらご連絡します（合計 ¥' + (price + fee).toLocaleString() + '）。'; st.className = 'text-xs font-bold text-emerald-700'; }
+} catch (err) {
+console.error(err);
+fail('申請できませんでした。お店側の設定（保存先の許可）が必要な可能性があります。お手数ですが、お電話か公式LINEでご連絡ください。（' + errText(err) + '）');
+} finally {
+if (btn) btn.disabled = false;
+}
+}
+function overtimeLastEndMin(date) {
+let last = null;
+(state.reservations || []).forEach(r => {
+if (r.date !== date || !r.time) return;
+const end = slotMin(r.time) + (Number(r.dur) || 90);
+if (last == null || end > last) last = end;
+});
+Object.keys(state.slots || {}).forEach(key => {
+const m = key.match(/^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})$/);
+if (!m || m[1] !== date) return;
+const end = (+m[2]) * 60 + (+m[3]) + 30;
+if (last == null || end > last) last = end;
+});
+return last;
+}
+function overtimeSuggestStart(item) {
+const afterMin = /^\d{2}:\d{2}$/.test(item.after || '') ? slotMin(item.after) : 1140;
+const lastEnd = overtimeLastEndMin(item.date);
+const base = Math.max(afterMin, lastEnd == null ? afterMin : lastEnd);
+return toHHMM(Math.ceil(base / 30) * 30);
+}
+function overtimeApproveText(item, start) {
+const dur = Number(item.menuTime) || 90;
+return item.name + ' 様\n\nRHP hair designです。時間外予約の申請を承認しました。ご予約が確定しました。\n\n■ 日時: ' + item.date + ' ' + start + '〜' + toHHMM(slotMin(start) + dur) + '\n■ メニュー: ' + item.menuName + '（時間外）\n■ 料金: 合計 ¥' + (Number(item.totalPrice) || 0).toLocaleString() + '（メニュー ¥' + (Number(item.menuPrice) || 0).toLocaleString() + ' ＋ 時間外料金 ¥' + (Number(item.overtimeFee) || 0).toLocaleString() + '）\n\nご来店を心よりお待ちしております。';
+}
+function overtimeDeclineText(item) {
+return item.name + ' 様\n\nRHP hair designです。時間外予約の申請をいただきありがとうございました。\n\n申し訳ありませんが、' + item.date + '（' + (item.after || '') + '以降・' + item.menuName + '）は今回はお受けできませんでした。\n\n通常のご予約枠でもお待ちしております。よろしくお願いいたします。';
+}
+function saveOvertimeSettings() {
+const v = id => { const n = Number(document.getElementById(id).value); return isNaN(n) || n < 0 ? null : n; };
+const fee90 = v('ot-fee90'), fee180 = v('ot-fee180'), feeOver = v('ot-feeover');
+if (fee90 == null || fee180 == null || feeOver == null) { notify('時間外料金は0以上の金額で入れてください。'); return; }
+state.overtimeSettings = { fee90, fee180, feeOver };
+cloud.set('rhp_overtime_settings', JSON.stringify(state.overtimeSettings));
+updateOvertimePrice();
+showToast('✅ 保存しました', '時間外料金を保存しました。');
+}
+function renderOvertimeSettingsInputs() {
+const st = state.overtimeSettings || {};
+const set = (id, val) => { const el = document.getElementById(id); if (el && document.activeElement !== el) el.value = val; };
+set('ot-fee90', st.fee90 != null ? st.fee90 : 1100);
+set('ot-fee180', st.fee180 != null ? st.fee180 : 2200);
+set('ot-feeover', st.feeOver != null ? st.feeOver : 3300);
+}
+function renderOvertimeAdmin() {
+const el = document.getElementById('overtime-admin-list');
+if (!el) return;
+renderOvertimeSettingsInputs();
+const today = ymd(new Date());
+const items = [...overtimeItems].sort((a, b) => {
+const rank = x => x.status === 'approved' ? 2 : x.status === 'declined' ? 3 : (x.date < today ? 1 : 0);
+return rank(a) - rank(b) || String(a.date).localeCompare(String(b.date)) || (a.createdAt || 0) - (b.createdAt || 0);
+});
+const warn = overtimeErrorMsg ? '<div class="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-bold">⚠️ 時間外予約の申請を読み込めませんでした。保存先の設定（Firestoreルール）が必要な可能性があります。（' + esc(overtimeErrorMsg) + '）</div>' : '';
+if (!items.length) { el.innerHTML = warn + '<p class="text-xs text-gray-400 py-3 text-center">時間外予約の申請はありません。</p>'; return; }
+el.innerHTML = warn + items.map(item => {
+const expired = item.status === 'pending' && item.date < today;
+const statusBadge = item.status === 'approved'
+? '<span class="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full">承認済み' + (item.approvedStart ? ' ' + esc(item.approvedStart) + '開始' : '') + '</span>'
+: item.status === 'declined'
+? '<span class="text-[10px] bg-gray-500 text-white px-2 py-0.5 rounded-full">見送り</span>'
+: expired
+? '<span class="text-[10px] bg-gray-500 text-white px-2 py-0.5 rounded-full">期限切れ（見送り扱い）</span>'
+: '<span class="text-[10px] bg-violet-600 text-white px-2 py-0.5 rounded-full">未対応</span>';
+const lastEnd = overtimeLastEndMin(item.date);
+const suggest = overtimeSuggestStart(item);
+const created = item.createdAt ? new Date(item.createdAt).toLocaleDateString('ja-JP') : '';
+const mailBtn = (subject, text) => item.email ? '<a href="mailto:' + esc(item.email) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text) + '" class="px-2.5 py-1.5 bg-slate-900 text-white font-bold rounded-lg text-[11px]">✉ メールアプリで開く</a>' : '';
+let actions = '';
+if (item.status === 'pending' && !expired) {
+actions = '<div class="flex items-center gap-2 flex-wrap">' +
+'<label class="font-bold text-gray-700">開始時刻</label>' +
+'<input type="time" step="1800" class="ot-start p-2 border rounded-lg bg-white" data-id="' + esc(item.id) + '" value="' + esc(suggest) + '">' +
+'<button type="button" class="ot-act px-3 py-2 bg-emerald-600 text-white font-bold rounded-lg text-[11px] cursor-pointer" data-act="approve" data-id="' + esc(item.id) + '">承認して予約登録</button>' +
+'<button type="button" class="ot-act px-3 py-2 bg-white border border-gray-400 text-gray-700 font-bold rounded-lg text-[11px] cursor-pointer" data-act="decline" data-id="' + esc(item.id) + '">見送り</button></div>';
+} else if (item.status === 'approved') {
+const text = overtimeApproveText(item, item.approvedStart || suggest);
+window.__otText = window.__otText || {}; window.__otText[item.id] = text;
+actions = '<div class="flex items-center gap-2 flex-wrap">' + mailBtn('時間外予約が確定しました', text) +
+'<button type="button" class="ot-act px-2.5 py-1.5 bg-amber-500 text-slate-900 font-bold rounded-lg text-[11px] cursor-pointer" data-act="copy" data-id="' + esc(item.id) + '">確定文面をコピー</button></div>';
+} else if (item.status === 'declined') {
+const text = overtimeDeclineText(item);
+window.__otText = window.__otText || {}; window.__otText[item.id] = text;
+actions = '<div class="flex items-center gap-2 flex-wrap">' + mailBtn('時間外予約の申請について', text) +
+'<button type="button" class="ot-act px-2.5 py-1.5 bg-amber-500 text-slate-900 font-bold rounded-lg text-[11px] cursor-pointer" data-act="copy" data-id="' + esc(item.id) + '">見送り文面をコピー</button></div>';
+}
+return '<div class="p-3 border rounded-2xl ' + (expired || item.status !== 'pending' ? 'bg-gray-50' : 'bg-violet-50/60') + ' text-xs space-y-2">' +
+'<div class="flex justify-between items-start gap-2 flex-wrap"><div class="font-bold text-gray-800 text-sm">' + esc(item.name) + ' 様 ' + statusBadge + '</div>' +
+'<button type="button" class="ot-act px-2.5 py-1 bg-white border border-red-300 text-red-600 font-bold rounded-lg text-[11px] cursor-pointer" data-act="delete" data-id="' + esc(item.id) + '">削除</button></div>' +
+'<div class="text-gray-700">希望: ' + esc(item.date) + ' ' + esc(item.after || '') + '以降／' + esc(item.menuName || '') + '（約' + (Number(item.menuTime) || 90) + '分）' + (created ? '／申請 ' + esc(created) : '') + '</div>' +
+'<div class="text-gray-700 font-bold">合計 ¥' + (Number(item.totalPrice) || 0).toLocaleString() + '（メニュー ¥' + (Number(item.menuPrice) || 0).toLocaleString() + ' ＋ 時間外料金 ¥' + (Number(item.overtimeFee) || 0).toLocaleString() + '）</div>' +
+'<div class="text-gray-600">' + (item.phone ? '<a class="underline font-bold" href="tel:' + esc(String(item.phone).replace(/[^0-9+]/g, '')) + '">' + esc(item.phone) + '</a>' : '') + (item.email ? '　' + esc(item.email) : '') + (item.note ? '<br>備考: ' + esc(item.note) : '') + '</div>' +
+'<div class="text-gray-600">その日の最後の予約・消し込み終了: ' + (lastEnd == null ? 'なし（予約が入っていません）' : toHHMM(lastEnd)) + '</div>' +
+actions + '</div>';
+}).join('');
+el.querySelectorAll('.ot-act').forEach(btn => {
+btn.onclick = async () => {
+const act = btn.dataset.act, id = btn.dataset.id;
+const item = overtimeItems.find(x => x.id === id);
+if (!item) return;
+if (act === 'copy') {
+const text = (window.__otText || {})[id];
+if (text) fallbackCopy(text);
+} else if (act === 'delete') {
+if (!(await askDialog({ title: '時間外予約の申請を削除しますか？', message: item.name + ' 様の申請を削除します。（承認済みの予約自体は消えません）', ok: '削除する' }))) return;
+try {
+await cloud.overtimeDel(id);
+overtimeItems = overtimeItems.filter(x => x.id !== id);
+renderOvertimeAdmin();
+} catch (e) { console.error(e); notify('削除できませんでした。（' + errText(e) + '）'); }
+} else if (act === 'decline') {
+if (!(await askDialog({ title: '見送りにしますか？', message: item.name + ' 様の時間外申請（' + item.date + ' ' + (item.after || '') + '以降）を見送りにします。', ok: '見送りにする' }))) return;
+try {
+await cloud.overtimeUpdate(id, { status: 'declined', decidedAt: Date.now() });
+item.status = 'declined';
+renderOvertimeAdmin();
+showToast('見送りにしました', '見送り文面のメール／コピーボタンから連絡できます。');
+} catch (e) { console.error(e); notify('見送りにできませんでした。（' + errText(e) + '）'); }
+} else if (act === 'approve') {
+const input = el.querySelector('.ot-start[data-id="' + id + '"]');
+const start = input ? input.value : '';
+if (!/^\d{2}:\d{2}$/.test(start || '')) { notify('開始時刻を入れてください。'); return; }
+const dur = Math.max(30, Number(item.menuTime) || 90);
+if (!(await askDialog({ title: '承認して予約登録しますか？', message: item.name + ' 様／' + item.date + ' ' + start + '開始／' + item.menuName + '（時間外）／合計 ¥' + (Number(item.totalPrice) || 0).toLocaleString(), ok: '承認する' }))) return;
+if (!isSlotFree(item.date, start, dur)) { notify('その時間帯には、すでに予約か消し込みが入っています。開始時刻を変えてください。'); return; }
+const keys = coveredTimes(start, dur).map(x => slotKey(item.date, x));
+const kana = kanaFor(item.name, item.phone);
+const data = {
+id: Math.floor(100000 + Math.random() * 900000), ref: newCode(), name: item.name, phone: item.phone, email: item.email || '',
+date: item.date, time: start, menu: item.menuName + '（時間外）',
+note: ('時間外予約（申請承認）' + (item.note ? '／' + item.note : '')).slice(0, 300),
+dur, slots: keys, source: '時間外', overtimeFee: Number(item.overtimeFee) || 0,
+menuPrice: Number(item.menuPrice) || 0, totalPrice: Number(item.totalPrice) || 0, createdAt: Date.now()
+};
+if (kana) data.kana = kana;
+btn.disabled = true;
+try {
+await bookWithKana(newCode(), data, keys);
+} catch (err) {
+console.error(err);
+btn.disabled = false;
+notify('予約を入れられませんでした。その時間が埋まったか、通信エラーです。\n（' + errText(err) + '）');
+return;
+}
+try {
+await cloud.overtimeUpdate(id, { status: 'approved', approvedStart: start, decidedAt: Date.now() });
+item.status = 'approved'; item.approvedStart = start;
+} catch (e) {
+console.error(e);
+notify('予約は登録できましたが、申請の状態を更新できませんでした。申請一覧の表示が古い場合は、削除して対応してください。（' + errText(e) + '）');
+}
+renderOvertimeAdmin();
+showToast('✅ 承認しました', item.date + ' ' + start + '〜 ' + item.name + ' 様（時間外・合計 ¥' + (Number(item.totalPrice) || 0).toLocaleString() + '）');
+}
+};
+});
+}
+
+
     function syncStateFromCloud() {
       const g = (k, d) => { try { const v = cloud.get(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
       state.customHolidays = g('rhp_custom_holidays_nocoup', []);
@@ -5359,6 +5695,7 @@ renderWaitlistAdmin();
       state.booking = { ...DEFAULT_BOOKING, ...g('rhp_booking_settings_nocoup', {}) };
       timeSlots = state.booking.timeSlots;
       state.dayHours = g('rhp_day_hours_nocoup', {});
+      const ots = g('rhp_overtime_settings', null); state.overtimeSettings = { fee90: 1100, fee180: 2200, feeOver: 3300, ...(ots && typeof ots === 'object' ? ots : {}) };
       const le = g('rhp_last_ext_nocoup', null); state.lastExt = (le && typeof le === 'object') ? { days: (le.days && typeof le.days === 'object') ? le.days : {}, periods: Array.isArray(le.periods) ? le.periods : [] } : { days: {}, periods: [] };
       loadAcct(); renderAcct();
     }
@@ -5398,8 +5735,8 @@ renderWaitlistAdmin();
       const counts = {};
       const skipped = [];
       // 予約枠・予約コード・キャンセル待ちは、保存先の設定が未完了でもバックアップ全体を失敗させない
-      const optional = ['slots', 'refs', 'waitlist'];
-      for (const n of [...names, 'waitlist']) {
+      const optional = ['slots', 'refs', 'waitlist', 'overtime'];
+      for (const n of [...names, 'waitlist', 'overtime']) {
         if (onStep) onStep(n);
         try {
           const snap = await getDocs(col(n));
@@ -5427,12 +5764,15 @@ renderWaitlistAdmin();
     cloud.waitAdd = (id, data) => setDoc(doc(col('waitlist'), id), data);
     cloud.waitDel = id => deleteDoc(doc(col('waitlist'), id));
     cloud.waitUpdate = (id, o) => updateDoc(doc(col('waitlist'), id), o);
+    cloud.overtimeAdd = (id, data) => setDoc(doc(col('overtime'), id), data);
+    cloud.overtimeDel = id => deleteDoc(doc(col('overtime'), id));
+    cloud.overtimeUpdate = (id, o) => updateDoc(doc(col('overtime'), id), o);
 
     // バックアップ復元（管理者のみ）。whitelistのコレクションだけを、バックアップ内容で置き換える
     cloud.restoreAll = async (payload, onProgress) => {
       if (!cloud.isAdmin()) throw new Error('管理者ログインが必要です');
       const data = (payload && payload.data) || {};
-      const ORDER = ['admin', 'appdata', 'reservations', 'bmemo', 'hpres', 'newlog', 'cpages', 'slots', 'refs', 'waitlist', 'kphotos'];
+      const ORDER = ['admin', 'appdata', 'reservations', 'bmemo', 'hpres', 'newlog', 'cpages', 'slots', 'refs', 'waitlist', 'overtime', 'kphotos'];
       const present = ORDER.filter(n => data[n] && typeof data[n] === 'object' && !Array.isArray(data[n]));
       if (!present.length) throw new Error('復元できるデータが入っていません');
       // 書き込み前に全件チェック（途中で止まらないように）
@@ -5562,6 +5902,11 @@ renderWaitlistAdmin();
         a.sort((x, y) => (x.createdAt || 0) - (y.createdAt || 0));
         cloud.setWaitlist(a);
       }, err => { console.error(err); cloud.setWaitError(errText(err)); }));
+      unsubs.push(onSnapshot(col('overtime'), snap => {
+        const a = []; snap.forEach(d => a.push({ ...d.data(), id: d.id }));
+        a.sort((x, y) => (x.createdAt || 0) - (y.createdAt || 0));
+        cloud.setOvertime(a);
+      }, err => { console.error(err); cloud.setOvertimeError(errText(err)); }));
       unsubs.push(onSnapshot(col('admin'), snap => {
         snap.forEach(d => { cloud.cache[d.id] = d.data().value; });
         window.refreshApp();
@@ -5586,6 +5931,7 @@ renderWaitlistAdmin();
       cloud.setNewlog({});
       cloud.setHpres([]);
       cloud.setWaitlist([]);
+      cloud.setOvertime([]);
       delete cloud.cache['rhp_kartes_nocoup'];
       delete cloud.cache['rhp_products_nocoup']; delete cloud.cache['rhp_visits_nocoup']; delete cloud.cache['rhp_prodgenres_nocoup'];
       window.refreshApp();
