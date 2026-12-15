@@ -1273,7 +1273,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/15-a）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/15-b）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -3298,20 +3298,31 @@ function showTab(tabName) {
       }).join('');
       const chip = (on, onclick, label) => `<button type="button" onclick="${onclick}" class="px-2.5 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${on ? 'bg-violet-600 text-white' : 'bg-white border border-gray-300 text-gray-600'}">${label}</button>`;
       const pr = extProposal(date);
+      const rep = extRepFor(extUiTarget);
+      const repBase = baseLimitFor(date, rep.dur, rep.cat);
+      const targetLabel = extTargetLabel(extUiTarget);
+      let preview;
+      if (repBase == null) preview = 'この日は基本の最終受付が未設定のため、延長の計算ができません。';
+      else if (extUiMins > 0 && extUiFixed) preview = `この設定だと：${toHHMM(repBase + extUiMins)}開始・${targetLabel}・1枠だけ開きます${extUiOne ? '（1件入ったら閉じます）' : ''}。対象外のメニューは基本どおりです。`;
+      else if (extUiMins > 0) preview = `この設定だと：${targetLabel}の最終受付が${toHHMM(repBase + extUiMins)}までになります（基本${toHHMM(repBase)}＋${extUiMins}分）${extUiOne ? '。延長枠に1件入ったら閉じます' : ''}。`;
+      else preview = `この設定だと：${targetLabel}の最終受付が${toHHMM(repBase + extUiMins)}までに短くなります（基本${toHHMM(repBase)}${extUiMins}分）。`;
       return `<div class="mt-2 p-3 rounded-xl border border-violet-200 bg-violet-50 text-xs space-y-2">
         <div class="font-bold text-violet-900">この日の最終受付 <span class="font-normal text-violet-700">（${esc(extDesc(ext))}）</span></div>
         <div class="space-y-0.5">${rows}</div>
         ${pr ? `<button type="button" onclick="applyExtProposal('${date}')" class="w-full py-2.5 bg-violet-600 text-white font-bold rounded-xl cursor-pointer">💡 ${toHHMM(pr.head)}から${pr.label}1枠だけ開ける</button>` : ''}
+        <div class="font-bold text-gray-700">① 対象メニュー</div>
         <div class="flex flex-wrap gap-1.5">${EXT_TARGETS.map(([k, l]) => chip(extUiTarget === k, `extUiTarget='${k}';renderAdminCalendar()`, l)).join('')}</div>
+        <div class="font-bold text-gray-700">② 基本の最終受付から、どれだけ延ばすか</div>
         <div class="flex flex-wrap gap-1.5 items-center">${[30, 60, 90, -30].map(m => chip(extUiMins === m, `extUiMins=${m};renderAdminCalendar()`, (m > 0 ? '+' : '') + m + '分')).join('')}
-          <label class="flex items-center gap-1 font-bold text-gray-700 ml-1"><input type="checkbox" class="w-4 h-4" ${extUiFixed ? 'checked' : ''} onchange="extUiFixed=this.checked">開始固定</label>
-          <label class="flex items-center gap-1 font-bold text-gray-700"><input type="checkbox" class="w-4 h-4" ${extUiOne ? 'checked' : ''} onchange="extUiOne=this.checked">1件で閉じる</label>
+          <label class="flex items-center gap-1 font-bold text-gray-700 ml-1"><input type="checkbox" class="w-4 h-4" ${extUiFixed ? 'checked' : ''} onchange="extUiFixed=this.checked;renderAdminCalendar()">開始時刻を固定（1枠だけ）</label>
+          <label class="flex items-center gap-1 font-bold text-gray-700"><input type="checkbox" class="w-4 h-4" ${extUiOne ? 'checked' : ''} onchange="extUiOne=this.checked;renderAdminCalendar()">1件入ったら閉じる</label>
         </div>
+        <div class="p-2.5 rounded-lg bg-white border border-violet-300 text-violet-900 font-bold">${preview}</div>
         <div class="flex gap-2">
           <button type="button" onclick="applyLastExtDay()" class="flex-1 py-2.5 bg-violet-600 text-white font-bold rounded-xl cursor-pointer">この日だけ適用</button>
           ${(state.lastExt.days || {})[date] ? `<button type="button" onclick="clearLastExtDay()" class="px-4 py-2.5 bg-white border border-gray-300 text-gray-700 font-bold rounded-xl cursor-pointer">解除</button>` : ''}
         </div>
-        <p class="text-[10px] text-gray-500">開始固定は「延ばした最終時刻に開始する1枠だけ」を出します。対象外のメニューは基本どおりです。期間設定よりこの日の設定が優先されます。</p>
+        <p class="text-[10px] text-gray-500">例：カットの基本が19:00までで「カットだけ＋30分・開始時刻を固定」なら、19:30開始のカット1枠だけ開きます。期間設定よりこの日の設定が優先されます。</p>
       </div>`;
     }
     function renderBaseLastTable() {
