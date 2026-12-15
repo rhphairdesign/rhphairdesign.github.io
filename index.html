@@ -1273,7 +1273,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/14-g）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/15-a）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1356,6 +1356,12 @@
             <div class="font-bold text-gray-800 text-sm mb-1">人気メニューの表示・順番</div>
             <p class="text-[11px] text-gray-500 mb-2">チェックしたセットメニューが、お客様画面の「人気メニュー」に出ます。↑↓で順番を変えられます（上から順に表示）。</p>
             <div id="popular-admin-list" class="space-y-1.5"></div>
+          </div>
+          <div class="border rounded-2xl p-3 mb-4 bg-sky-50/60">
+            <div class="font-bold text-gray-800 text-sm mb-1">ホームページのおすすめメニュー</div>
+            <p class="text-[11px] text-gray-500 mb-2">チェックしたメニューが、ホームページの「おすすめメニュー」に出ます（人気メニューとは別です）。↑↓で順番を変えられます。単品メニューも選べます。</p>
+            <div id="hp-admin-list" class="space-y-1.5"></div>
+            <button type="button" onclick="saveHpMenus(true)" class="w-full py-2.5 mt-2 bg-sky-600 hover:bg-sky-700 text-white font-bold rounded-xl text-sm cursor-pointer">HPおすすめを保存</button>
           </div>
           <button type="button" onclick="openMenuForm()" class="w-full py-3 mb-4 bg-amber-500 hover:bg-amber-600 text-slate-900 font-bold rounded-xl text-sm cursor-pointer">＋ メニューを追加</button>
           <details class="border-t pt-3 text-xs">
@@ -1950,6 +1956,16 @@ function showTab(tabName) {
     function isPopularSet(m) { return isSetMenu(m) && (m.setShow === true || (m.setShow === undefined && POPULAR_SET_IDS.includes(m.id))); }
     function popularOrderKey(m) { const v = Number(m && m.popularOrder); if (v > 0) return v; const i = POPULAR_SET_IDS.indexOf(m && m.id); return i >= 0 ? i + 1 : 999; }
     function sortedPopularSets(list) { return (list || []).filter(isPopularSet).slice().sort((a, b) => popularOrderKey(a) - popularOrderKey(b) || allMenus.indexOf(a) - allMenus.indexOf(b)); }
+    // ---- HPおすすめ（12/15-a）: 人気メニュー(setShow/popularOrder)とは別。未設定時は id 16→15→2 ----
+    const HP_DEFAULT_IDS = [16, 15, 2];
+    function isHpMenu(m) { return !!m && (m.hpShow === true || (m.hpShow === undefined && HP_DEFAULT_IDS.includes(m.id))); }
+    function hpOrderKey(m) { const v = Number(m && m.hpOrder); if (v > 0) return v; const i = HP_DEFAULT_IDS.indexOf(m && m.id); return i >= 0 ? i + 1 : 999; }
+    function sortedHpMenus(list) { return (list || []).filter(isHpMenu).slice().sort((a, b) => hpOrderKey(a) - hpOrderKey(b) || allMenus.indexOf(a) - allMenus.indexOf(b)); }
+    function normalizeHpMenus() {
+      const selected = sortedHpMenus(allMenus);
+      const order = new Map(selected.map((m, i) => [m.id, i + 1]));
+      allMenus.forEach(m => { m.hpShow = order.has(m.id); m.hpOrder = order.get(m.id) || 0; });
+    }
     function setMenus(list) { return (list || []).filter(isSetMenu); }
     function applySetSelection(ids, id, mode) {
       if (mode === 'only') return [id];
@@ -2617,6 +2633,43 @@ function showTab(tabName) {
       box.innerHTML = pop.map((m, i) => row(m, i, true)).join('') + rest.map(m => row(m, -1, false)).join('')
         || '<p class="text-xs text-gray-400">セットメニューがありません。</p>';
     }
+    function saveHpMenus(notify) {
+      normalizeHpMenus();
+      cloud.set('rhp_custom_menus_nocoup', JSON.stringify(allMenus));
+      renderAdminMenuList();
+      if (notify) showToast('✅ 保存完了', 'ホームページのおすすめメニューを保存しました！');
+    }
+    function toggleHpMenu(id, checked) {
+      const m = allMenus.find(item => item.id === id); if (!m) return;
+      normalizeHpMenus();
+      m.hpShow = !!checked;
+      if (checked) m.hpOrder = allMenus.filter(item => item.hpShow).length;
+      saveHpMenus(false);
+    }
+    function moveHpMenu(id, dir) {
+      normalizeHpMenus();
+      const list = sortedHpMenus(allMenus);
+      const i = list.findIndex(m => m.id === id), j = i + dir;
+      if (i < 0 || j < 0 || j >= list.length) return;
+      const t = list[i].hpOrder; list[i].hpOrder = list[j].hpOrder; list[j].hpOrder = t;
+      saveHpMenus(false);
+    }
+    function renderHpAdmin() {
+      const box = document.getElementById('hp-admin-list'); if (!box) return;
+      const selected = sortedHpMenus(allMenus);
+      const rest = allMenus.filter(m => !isHpMenu(m));
+      const row = (m, i, on) => '<div class="flex items-center gap-2 p-2 rounded-xl border ' + (on ? 'bg-white border-sky-200' : 'bg-gray-50 border-gray-200') + '">'
+        + '<label class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer"><input type="checkbox" class="w-5 h-5 accent-sky-600 shrink-0" ' + (on ? 'checked ' : '') + 'onchange="toggleHpMenu(' + m.id + ',this.checked)">'
+        + '<span class="min-w-0"><span class="block text-xs font-bold text-gray-800 break-words">' + (on ? (i + 1) + '. ' : '') + esc(m.name) + '</span>'
+        + '<span class="block text-[11px] text-gray-500">' + esc(m.category || '') + '・¥' + (Number(m.price) || 0).toLocaleString() + '・' + (Number(m.time) || 0) + '分</span></span></label>'
+        + (on ? '<button type="button" aria-label="上へ" ' + (i === 0 ? 'disabled ' : '') + 'onclick="moveHpMenu(' + m.id + ',-1)" class="px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-700 font-bold cursor-pointer disabled:opacity-30">↑</button>'
+          + '<button type="button" aria-label="下へ" ' + (i === selected.length - 1 ? 'disabled ' : '') + 'onclick="moveHpMenu(' + m.id + ',1)" class="px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-700 font-bold cursor-pointer disabled:opacity-30">↓</button>' : '')
+        + '</div>';
+      box.innerHTML = (selected.map((m, i) => row(m, i, true)).join('')
+        || '<p class="text-xs text-gray-400">まだ選ばれていません。下から選んでください。</p>')
+        + '<details class="pt-1"><summary class="text-xs font-bold text-sky-700 cursor-pointer py-1">ほかのメニューから選ぶ（全' + rest.length + '件）</summary>'
+        + '<div class="space-y-1.5 pt-1.5">' + rest.map(m => row(m, -1, false)).join('') + '</div></details>';
+    }
     function renderAdminMenuList() {
       renderMenuGenreAdmin();
       const container = document.getElementById('admin-menu-list');
@@ -2626,6 +2679,7 @@ function showTab(tabName) {
         return `<button type="button" onclick="openGenreModal(${i})" class="p-3 border rounded-xl bg-gray-50 text-left cursor-pointer"><div class="font-bold text-gray-800 text-sm break-words">${esc(g)}</div><div class="text-xs text-gray-500 mt-0.5">${n}件</div></button>`;
       }).join('');
       renderPopularAdmin();
+      renderHpAdmin();
       refreshGenreModal();
     }
 
