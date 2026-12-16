@@ -918,6 +918,12 @@
           時間外予約の申請
         </h3>
         <p class="text-xs text-gray-500 mb-4">通常より遅い時間に入りたい方のための申請です。お店が承認した場合のみご予約が確定します。受付は前日までです。時間外料金は所要時間により、90分以下 +¥1,100／180分以下 +¥2,200／それ以上 +¥3,300 が目安です（正確な合計はメニュー選択時に表示します）。</p>
+        <div id="ot-done" class="hidden mb-4 p-4 bg-emerald-50 border-2 border-emerald-400 rounded-2xl text-sm text-gray-800 space-y-2">
+          <p class="font-bold text-emerald-800 text-base">✅ 時間外予約の申請を受け付けました</p>
+          <p id="ot-done-detail" class="font-bold"></p>
+          <p class="text-xs text-gray-600">まだご予約は確定していません。お店が承認してご連絡した時点で確定します。承認のご連絡が届くまでは、ご来店の予定を確定しないでください。</p>
+          <button type="button" onclick="resetOvertimeForm()" class="w-full py-2.5 bg-white border border-emerald-400 text-emerald-800 font-bold rounded-xl text-xs cursor-pointer">別の申請をする</button>
+        </div>
         <form id="overtime-form" novalidate onsubmit="submitOvertime(event)" class="space-y-4">
           <div>
             <label class="block text-xs font-bold text-gray-700 mb-1">お名前（フルネーム）</label>
@@ -1361,7 +1367,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-r）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-s）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -6009,8 +6015,22 @@ const tail = !otSelectedDate ? '／希望日を選ぶと、空いている開始
 : '／空いている開始時刻だけ表示しています（開始は' + toHHMM(starts[starts.length - 1]) + 'まで）';
 note.textContent = 'メニュー料金 ¥' + price.toLocaleString() + ' ＋ 時間外料金 ¥' + fee.toLocaleString() + ' ＝ 合計 ¥' + (price + fee).toLocaleString() + '（約' + dur + '分）' + tail;
 }
+let otSubmitting = false;
+function resetOvertimeForm() {
+const done = document.getElementById('ot-done');
+const form = document.getElementById('overtime-form');
+if (done) done.classList.add('hidden');
+if (form) { form.classList.remove('hidden'); form.reset(); }
+try { localStorage.removeItem('rhp_ot_last_submit'); } catch (err) {}
+otSelectedDate = '';
+renderOvertimeFormOptions();
+applySavedCustomer(true);
+const st = document.getElementById('ot-status');
+if (st) st.textContent = '';
+}
 async function submitOvertime(e) {
 e.preventDefault();
+if (otSubmitting) return;
 const st = document.getElementById('ot-status');
 const btn = document.getElementById('ot-submit');
 const name = document.getElementById('ot-name').value.trim();
@@ -6043,25 +6063,37 @@ if (!freeStarts.includes(slotMin(after))) return fail('その時刻はすでに�
 if (slotMin(after) % 30 !== 0 || slotMin(after) < range.earliest || slotMin(after) > range.latest) return fail('何時以降は' + toHHMM(range.earliest) + '〜' + toHHMM(range.latest) + 'の間で選んでください。', 'ot-after');
 if (!document.getElementById('ot-agree')?.checked) return fail('注意事項をご確認のうえ、チェックを入れてください。', 'ot-agree');
 if (!cloud.overtimeAdd) return fail('申請の準備ができていません。少し待ってからもう一度お試しください。');
+const dupKey = phone.replace(/[^0-9]/g, '') + '|' + date + '|' + after + '|' + menu.id;
+try {
+const last = JSON.parse(localStorage.getItem('rhp_ot_last_submit') || 'null');
+if (last && last.key === dupKey && Date.now() - last.at < 10 * 60 * 1000) return fail('同じ内容の申請は、すでに受け付けています。続けて押す必要はありません。お店からの連絡をお待ちください。');
+} catch (err) {}
 const dur = effectiveMenuDur(menu);
 const fee = overtimeFeeFor(dur);
 const price = Number(menu.price) || 0;
 const id = 'ot' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const data = { name, phone, email, date, after, menuId: menu.id, menuName: menu.name, menuTime: dur, menuPrice: price, overtimeFee: fee, totalPrice: price + fee, note, status: 'pending', createdAt: Date.now() };
-if (btn) btn.disabled = true;
+otSubmitting = true;
+if (btn) { btn.disabled = true; btn.textContent = '申請中…'; }
 try {
 await cloud.overtimeAdd(id, data);
+try { localStorage.setItem('rhp_ot_last_submit', JSON.stringify({ key: dupKey, at: Date.now() })); } catch (err) {}
 saveCustomerInfo(name, phone, email);
-document.getElementById('overtime-form').reset();
-otSelectedDate = '';
-renderOvertimeFormOptions();
-applySavedCustomer(true);
-if (st) { st.textContent = '✅ 時間外予約を申請しました。お店が承認したらご連絡します（合計 ¥' + (price + fee).toLocaleString() + '）。'; st.className = 'text-xs font-bold text-emerald-700'; }
+const dt = new Date(date + 'T00:00:00');
+const detail = (dt.getMonth() + 1) + '月' + dt.getDate() + '日（' + '日月火水木金土'[dt.getDay()] + '）' + after + '以降／' + menu.name + '／合計 ¥' + (price + fee).toLocaleString();
+const done = document.getElementById('ot-done');
+const doneDetail = document.getElementById('ot-done-detail');
+const form = document.getElementById('overtime-form');
+if (doneDetail) doneDetail.textContent = detail;
+if (done) done.classList.remove('hidden');
+if (form) form.classList.add('hidden');
+if (done) done.scrollIntoView({ behavior: 'smooth', block: 'center' });
 } catch (err) {
 console.error(err);
 fail('申請できませんでした。お店側の設定（保存先の許可）が必要な可能性があります。お手数ですが、お電話か公式LINEでご連絡ください。（' + errText(err) + '）');
 } finally {
-if (btn) btn.disabled = false;
+otSubmitting = false;
+if (btn) { btn.disabled = false; btn.textContent = '時間外予約を申請する'; }
 }
 }
 function overtimeLastEndMin(date) {
@@ -6118,8 +6150,11 @@ const rank = x => x.status === 'approved' ? 2 : x.status === 'declined' ? 3 : (x
 return rank(a) - rank(b) || String(a.date).localeCompare(String(b.date)) || (a.createdAt || 0) - (b.createdAt || 0);
 });
 const warn = overtimeErrorMsg ? '<div class="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-bold">⚠️ 時間外予約の申請を読み込めませんでした。保存先の設定（Firestoreルール）が必要な可能性があります。（' + esc(overtimeErrorMsg) + '）</div>' : '';
+const pendingItems = items.filter(x => x.status === 'pending' && x.date >= today);
+const latestCreated = pendingItems.reduce((mx, x) => Math.max(mx, Number(x.createdAt) || 0), 0);
+const summary = pendingItems.length ? '<div class="p-3 bg-violet-600 text-white rounded-xl text-xs font-bold">未対応の時間外申請 ' + pendingItems.length + '件' + (latestCreated ? '／最新申請 ' + esc(new Date(latestCreated).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : '') + '</div>' : '';
 if (!items.length) { el.innerHTML = warn + '<p class="text-xs text-gray-400 py-3 text-center">時間外予約の申請はありません。</p>'; return; }
-el.innerHTML = warn + items.map(item => {
+el.innerHTML = warn + summary + items.map(item => {
 const expired = item.status === 'pending' && item.date < today;
 const statusBadge = item.status === 'approved'
 ? '<span class="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full">承認済み' + (item.approvedStart ? ' ' + esc(item.approvedStart) + '開始' : '') + '</span>'
@@ -6130,7 +6165,9 @@ const statusBadge = item.status === 'approved'
 : '<span class="text-[10px] bg-violet-600 text-white px-2 py-0.5 rounded-full">未対応</span>';
 const lastEnd = overtimeLastEndMin(item.date);
 const suggest = overtimeSuggestStart(item);
-const created = item.createdAt ? new Date(item.createdAt).toLocaleDateString('ja-JP') : '';
+const created = item.createdAt ? new Date(item.createdAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+const wishDt = /^\d{4}-\d{2}-\d{2}$/.test(item.date || '') ? new Date(item.date + 'T00:00:00') : null;
+const wishLabel = wishDt ? (wishDt.getMonth() + 1) + '月' + wishDt.getDate() + '日（' + '日月火水木金土'[wishDt.getDay()] + '）' : (item.date || '');
 const mailBtn = (subject, text) => item.email ? '<a href="mailto:' + esc(item.email) + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text) + '" class="px-2.5 py-1.5 bg-slate-900 text-white font-bold rounded-lg text-[11px]">✉ メールアプリで開く</a>' : '';
 let actions = '';
 if (item.status === 'pending' && !expired) {
@@ -6153,7 +6190,8 @@ actions = '<div class="flex items-center gap-2 flex-wrap">' + mailBtn('時間外
 return '<div class="p-3 border rounded-2xl ' + (expired || item.status !== 'pending' ? 'bg-gray-50' : 'bg-violet-50/60') + ' text-xs space-y-2">' +
 '<div class="flex justify-between items-start gap-2 flex-wrap"><div class="font-bold text-gray-800 text-sm">' + esc(item.name) + ' 様 ' + statusBadge + '</div>' +
 '<button type="button" class="ot-act px-2.5 py-1 bg-white border border-red-300 text-red-600 font-bold rounded-lg text-[11px] cursor-pointer" data-act="delete" data-id="' + esc(item.id) + '">削除</button></div>' +
-'<div class="text-gray-700">希望: ' + esc(item.date) + ' ' + esc(item.after || '') + '以降／' + esc(item.menuName || '') + '（約' + (Number(item.menuTime) || 90) + '分）' + (created ? '／申請 ' + esc(created) : '') + '</div>' +
+'<div class="text-violet-900 font-bold text-sm">希望日: ' + esc(wishLabel) + ' ' + esc(item.after || '') + '以降</div>' +
+'<div class="text-gray-700">' + esc(item.menuName || '') + '（約' + (Number(item.menuTime) || 90) + '分）' + (created ? '／申請日時: ' + esc(created) : '') + '</div>' +
 '<div class="text-gray-700 font-bold">合計 ¥' + (Number(item.totalPrice) || 0).toLocaleString() + '（メニュー ¥' + (Number(item.menuPrice) || 0).toLocaleString() + ' ＋ 時間外料金 ¥' + (Number(item.overtimeFee) || 0).toLocaleString() + '）</div>' +
 '<div class="text-gray-600">' + (item.phone ? '<a class="underline font-bold" href="tel:' + esc(String(item.phone).replace(/[^0-9+]/g, '')) + '">' + esc(item.phone) + '</a>' : '') + (item.email ? '　' + esc(item.email) : '') + (item.note ? '<br>備考: ' + esc(item.note) : '') + '</div>' +
 '<div class="text-gray-600">その日の最後の予約・消し込み終了: ' + (lastEnd == null ? 'なし（予約が入っていません）' : toHHMM(lastEnd)) + '</div>' +
