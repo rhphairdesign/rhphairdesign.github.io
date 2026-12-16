@@ -1308,6 +1308,14 @@
         </div>
 
 
+        <!-- 保存データの容量 -->
+        <div data-atab="data" class="bg-white rounded-3xl p-5 shadow-sm border">
+          <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fa-solid fa-gauge-high text-amber-600"></i> 保存データの容量</h3>
+          <p class="text-xs text-gray-500 mb-3">来店履歴は年ごとに分けて保存されています（上限の判定は一番大きい年で見ます）。カルテは全員分が1つのデータなので、上限1MBに近づいたら対策が必要です。予約は1件ずつ別々に保存されているので、上限の心配はありません。</p>
+          <div id="cap-meter" class="space-y-3"></div>
+          <p class="text-[10px] text-gray-400 mt-3">目安：500KB未満＝安心／500〜800KB＝注意／800KB超＝対応が必要</p>
+        </div>
+
         <!-- ホットペッパー電話予約の取り込み -->
         <div data-atab="data" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fa-solid fa-file-import text-amber-600"></i> ホットペッパー予約の取り込み</h3>
@@ -1353,7 +1361,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-e）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-h）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1877,6 +1885,7 @@ function closePrivacy() { document.getElementById('privacy-modal').classList.add
 function adminTab(n, noScroll) {
   document.querySelectorAll('[data-atab]').forEach(el => el.classList.toggle('atab-off', el.dataset.atab !== n));
   document.querySelectorAll('.atab-btn').forEach(b => b.classList.toggle('on', b.dataset.t === n));
+  if (typeof renderCapacityMeter === 'function') renderCapacityMeter();
   if (!noScroll) { const bar = document.getElementById('admin-tabbar'); if (bar) bar.scrollIntoView({ block: 'start' }); }
 }
 
@@ -1965,6 +1974,7 @@ function showTab(tabName) {
       applySavedCustomer();
       renderRemindSettings();
       renderBackupLast();
+      if (typeof renderCapacityMeter === 'function') renderCapacityMeter();
       renderWaitlistAdmin();
       if (!window.__started) showTab('booking');
     }
@@ -2147,8 +2157,8 @@ function showTab(tabName) {
           + '<b class="set-name">' + esc(m.name) + '</b>'
           + (m.desc ? '<em class="set-desc">' + esc(m.desc) + '</em>' : '')
           + '<div class="set-meta"><span class="set-time">所要時間 約 ' + (Number(m.time) || 0) + ' 分</span><div class="set-pricebox">' + setPriceHtml(m) + '</div></div>'
-          + '<div class="set-btns"><button type="button" class="set-btn-main" onclick="selectSetMenu(' + m.id + ',\'only\')">このメニューで予約</button>'
-          + '<button type="button" class="set-btn-sub' + (on ? ' added' : '') + '" onclick="selectSetMenu(' + m.id + ',\'' + (on ? 'remove' : 'add') + '\')">' + (on ? '選択を解除する' : 'メニューを追加して予約') + '</button></div></div>';
+          + '<div class="set-btns"><button type="button" class="set-btn-main" onclick="selectSetMenu(' + (Number(m.id) || 0) + ',\'only\')">このメニューで予約</button>'
+          + '<button type="button" class="set-btn-sub' + (on ? ' added' : '') + '" onclick="selectSetMenu(' + (Number(m.id) || 0) + ',\'' + (on ? 'remove' : 'add') + '\')">' + (on ? '選択を解除する' : 'メニューを追加して予約') + '</button></div></div>';
       }).join('') + '</div>';
       c.querySelectorAll('b, em').forEach(phraseWrap);
       applyMenuView();
@@ -2165,8 +2175,8 @@ function showTab(tabName) {
       const container = document.getElementById('menu-category-tabs');
       if (!container) return;
       container.innerHTML = categories.map(cat => `
-        <button type="button" onclick="selectCategory('${cat}')" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${state.activeCategory === cat ? 'bg-amber-500 text-slate-900 shadow' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'} cursor-pointer">
-          ${cat}
+        <button type="button" onclick="selectCategory(${jsq(cat)})" class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition ${state.activeCategory === cat ? 'bg-amber-500 text-slate-900 shadow' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'} cursor-pointer">
+          ${esc(cat)}
         </button>
       `).join('');
     }
@@ -2200,9 +2210,9 @@ function showTab(tabName) {
         const list = singleMenus.filter(m => m.category === cat);
         const n = list.filter(m => state.selectedMenuIds.includes(m.id)).length;
         const minP = Math.min(...list.map(m => m.price));
-        return `<details class="mg" data-cat="${esc(cat)}" ${openCats.has(cat) ? 'open' : ''}><summary><span>${esc(cat)}<span class="mf">¥${minP.toLocaleString()}〜</span></span><span class="p">${n ? '選択 ' + n : ''}</span></summary>${list.map(m => {
+        return `<details class="mg" data-cat="${esc(cat)}" ${openCats.has(cat) ? 'open' : ''}><summary><span>${esc(cat)}<span class="mf">¥${(Number(minP) || 0).toLocaleString()}〜</span></span><span class="p">${n ? '選択 ' + n : ''}</span></summary>${list.map(m => {
           const on = state.selectedMenuIds.includes(m.id);
-          return `<div class="mi ${on ? 'on' : ''}" onclick="toggleMenuSelect(${m.id})"><span class="mk"></span><div class="mt"><b>${m.name}</b>${m.rec ? '<span class="text-[10px] font-bold text-white bg-rose-500 px-2 py-0.5 rounded-md inline-block ml-1">★おすすめ</span>' : ''}${m.desc ? `<em class="ds">${m.desc}</em>${String(m.desc).length > 18 ? '<span class="more" onclick="event.stopPropagation();toggleDesc(this)">詳しく ＋</span>' : ''}` : ''}<span class="tm">約 ${m.time} 分</span></div><div class="pr">¥${m.price.toLocaleString()}</div></div>`;
+          return `<div class="mi ${on ? 'on' : ''}" onclick="toggleMenuSelect(${Number(m.id) || 0})"><span class="mk"></span><div class="mt"><b>${esc(m.name)}</b>${m.rec ? '<span class="text-[10px] font-bold text-white bg-rose-500 px-2 py-0.5 rounded-md inline-block ml-1">★おすすめ</span>' : ''}${m.desc ? `<em class="ds">${esc(m.desc)}</em>${String(m.desc).length > 18 ? '<span class="more" onclick="event.stopPropagation();toggleDesc(this)">詳しく ＋</span>' : ''}` : ''}<span class="tm">約 ${Number(m.time) || 0} 分</span></div><div class="pr">¥${(Number(m.price) || 0).toLocaleString()}</div></div>`;
         }).join('')}</details>`;
       }).join('');
       container.querySelectorAll('details.mg').forEach(d => d.addEventListener('toggle', () => { if (d.open) openCats.add(d.dataset.cat); else openCats.delete(d.dataset.cat); }));
@@ -2262,9 +2272,9 @@ function showTab(tabName) {
       box.innerHTML = familyMembers.map((f, i) => {
         const cat = f.cat || 'カット';
         const catBtns = cats.map(c =>
-          '<button type="button" onclick="updateFamilyMember(' + i + ',\'cat\',\'' + c + '\');renderFamily()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ' + (cat === c ? 'bg-slate-900 text-amber-400' : 'bg-gray-100 text-gray-600') + '">' + esc(c) + '</button>').join('');
+          '<button type="button" onclick="updateFamilyMember(' + i + ',\'cat\',' + jsq(c) + ');renderFamily()" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold cursor-pointer ' + (cat === c ? 'bg-slate-900 text-amber-400' : 'bg-gray-100 text-gray-600') + '">' + esc(c) + '</button>').join('');
         const menuBtns = allMenus.filter(m => m.category === cat).map(m =>
-          '<button type="button" onclick="updateFamilyMember(' + i + ',\'menuId\',' + m.id + ');renderFamily()" class="w-full text-left px-3 py-2.5 rounded-xl border text-sm cursor-pointer ' + (f.menuId === m.id ? 'border-emerald-500 bg-emerald-50 font-bold' : 'border-gray-200 bg-white') + '">' + esc(m.name) + '<span class="block text-[11px] text-gray-500">' + familyMenuDur(m) + '分・¥' + familyMenuPrice({ menu: m }).toLocaleString() + (m.name === '小学生カット' ? '（簡易シャンプーブロー付き）' : '') + '</span></button>').join('');
+          '<button type="button" onclick="updateFamilyMember(' + i + ',\'menuId\',' + (Number(m.id) || 0) + ');renderFamily()" class="w-full text-left px-3 py-2.5 rounded-xl border text-sm cursor-pointer ' + (f.menuId === m.id ? 'border-emerald-500 bg-emerald-50 font-bold' : 'border-gray-200 bg-white') + '">' + esc(m.name) + '<span class="block text-[11px] text-gray-500">' + familyMenuDur(m) + '分・¥' + familyMenuPrice({ menu: m }).toLocaleString() + (m.name === '小学生カット' ? '（簡易シャンプーブロー付き）' : '') + '</span></button>').join('');
         return '<div class="p-3 bg-white rounded-xl border border-emerald-200 space-y-2">'
           + '<div class="flex items-center justify-between"><span class="text-xs font-bold text-gray-700">家族' + (i + 2) + '人目</span><button type="button" onclick="removeFamilyMember(' + i + ')" class="text-xs text-red-500 font-bold cursor-pointer">削除</button></div>'
           + '<input type="text" placeholder="お名前（例：山田 花子）" value="' + esc(f.name || '') + '" oninput="updateFamilyMember(' + i + ',\'name\',this.value)" class="w-full p-2.5 border rounded-xl text-sm bg-gray-50">'
@@ -2281,7 +2291,7 @@ function showTab(tabName) {
       const sl = document.getElementById('selected-list');
       if (sl) sl.innerHTML = selected.map(m =>
         '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-amber-200 bg-amber-50 text-xs"><span class="font-bold text-gray-800">' + esc(m.name) + '</span>'
-        + '<button type="button" onclick="removeSelectedMenu(' + m.id + ')" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-red-200 text-red-600 font-bold cursor-pointer">解除</button></div>').join('');
+        + '<button type="button" onclick="removeSelectedMenu(' + (Number(m.id) || 0) + ')" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-red-200 text-red-600 font-bold cursor-pointer">解除</button></div>').join('');
       document.getElementById('total-time').innerText = totalTime;
       document.getElementById('total-price').innerText = totalPrice.toLocaleString();
 
@@ -2662,13 +2672,13 @@ function showTab(tabName) {
       if (!list.length) return '<p class="text-xs text-gray-400 p-1">このジャンルにはメニューがありません。</p>';
       return list.map(m => `
         <div class="p-3 border rounded-xl bg-gray-50 text-xs">
-          <div class="break-words"><strong class="text-gray-800">${esc(m.name)}</strong> <span class="text-gray-500">(${m.time}分)</span>${isPopularSet(m) ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-red-500 text-white text-[10px] font-bold">人気表示</span>' : ''}${m.last ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold">最終${esc(m.last)}</span>` : ''}${m.rec ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-bold">★おすすめ</span>' : ''}</div>
+          <div class="break-words"><strong class="text-gray-800">${esc(m.name)}</strong> <span class="text-gray-500">(${Number(m.time) || 0}分)</span>${isPopularSet(m) ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-red-500 text-white text-[10px] font-bold">人気表示</span>' : ''}${m.last ? `<span class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 text-white text-[10px] font-bold">最終${esc(m.last)}</span>` : ''}${m.rec ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-500 text-white text-[10px] font-bold">★おすすめ</span>' : ''}</div>
           <div class="flex items-center justify-between gap-2 mt-2">
-            <div class="text-emerald-700 font-bold">¥${m.price.toLocaleString()}</div>
+            <div class="text-emerald-700 font-bold">¥${(Number(m.price) || 0).toLocaleString()}</div>
             <div class="flex gap-1 shrink-0">
-              <button type="button" onclick="toggleMenuRec(${m.id})" title="おすすめの付け外し" class="w-9 py-1.5 text-center font-bold rounded-lg cursor-pointer ${m.rec ? 'bg-rose-500 text-white' : 'bg-gray-200 text-gray-500'}">★</button>
-              <button type="button" onclick="editAdminMenu(${m.id})" class="w-14 py-1.5 text-center whitespace-nowrap bg-amber-500 text-slate-900 font-bold rounded-lg cursor-pointer">編集</button>
-              <button type="button" onclick="deleteAdminMenu(${m.id})" class="w-14 py-1.5 text-center whitespace-nowrap bg-red-500 text-white font-bold rounded-lg cursor-pointer">削除</button>
+              <button type="button" onclick="toggleMenuRec(${Number(m.id) || 0})" title="おすすめの付け外し" class="w-9 py-1.5 text-center font-bold rounded-lg cursor-pointer ${m.rec ? 'bg-rose-500 text-white' : 'bg-gray-200 text-gray-500'}">★</button>
+              <button type="button" onclick="editAdminMenu(${Number(m.id) || 0})" class="w-14 py-1.5 text-center whitespace-nowrap bg-amber-500 text-slate-900 font-bold rounded-lg cursor-pointer">編集</button>
+              <button type="button" onclick="deleteAdminMenu(${Number(m.id) || 0})" class="w-14 py-1.5 text-center whitespace-nowrap bg-red-500 text-white font-bold rounded-lg cursor-pointer">削除</button>
             </div>
           </div>
         </div>`).join('');
@@ -2710,11 +2720,11 @@ function showTab(tabName) {
       const pop = sortedPopularSets(allMenus);
       const rest = setMenus(allMenus).filter(m => !isPopularSet(m));
       const row = (m, i, on) => '<div class="flex items-center gap-2 p-2 rounded-xl border ' + (on ? 'bg-white border-rose-200' : 'bg-gray-50 border-gray-200') + '">'
-        + '<label class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer"><input type="checkbox" class="w-5 h-5 accent-rose-500 shrink-0" ' + (on ? 'checked ' : '') + 'onchange="togglePopularMenu(' + m.id + ',this.checked)">'
+        + '<label class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer"><input type="checkbox" class="w-5 h-5 accent-rose-500 shrink-0" ' + (on ? 'checked ' : '') + 'onchange="togglePopularMenu(' + (Number(m.id) || 0) + ',this.checked)">'
         + '<span class="min-w-0"><span class="block text-xs font-bold text-gray-800 break-words">' + (on ? (i + 1) + '. ' : '') + esc(m.name) + '</span>'
         + '<span class="block text-[11px] text-gray-500">¥' + (Number(m.price) || 0).toLocaleString() + '・' + (Number(m.time) || 0) + '分</span></span></label>'
-        + (on ? '<button type="button" aria-label="上へ" ' + (i === 0 ? 'disabled ' : '') + 'onclick="movePopularMenu(' + m.id + ',-1)" class="px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-700 font-bold cursor-pointer disabled:opacity-30">↑</button>'
-          + '<button type="button" aria-label="下へ" ' + (i === pop.length - 1 ? 'disabled ' : '') + 'onclick="movePopularMenu(' + m.id + ',1)" class="px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-700 font-bold cursor-pointer disabled:opacity-30">↓</button>' : '')
+        + (on ? '<button type="button" aria-label="上へ" ' + (i === 0 ? 'disabled ' : '') + 'onclick="movePopularMenu(' + (Number(m.id) || 0) + ',-1)" class="px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-700 font-bold cursor-pointer disabled:opacity-30">↑</button>'
+          + '<button type="button" aria-label="下へ" ' + (i === pop.length - 1 ? 'disabled ' : '') + 'onclick="movePopularMenu(' + (Number(m.id) || 0) + ',1)" class="px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-700 font-bold cursor-pointer disabled:opacity-30">↓</button>' : '')
         + '</div>';
       box.innerHTML = pop.map((m, i) => row(m, i, true)).join('') + rest.map(m => row(m, -1, false)).join('')
         || '<p class="text-xs text-gray-400">セットメニューがありません。</p>';
@@ -2745,11 +2755,11 @@ function showTab(tabName) {
       const selected = sortedHpMenus(allMenus);
       const rest = allMenus.filter(m => !isHpMenu(m));
       const row = (m, i, on) => '<div class="flex items-center gap-2 p-2 rounded-xl border ' + (on ? 'bg-white border-sky-200' : 'bg-gray-50 border-gray-200') + '">'
-        + '<label class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer"><input type="checkbox" class="w-5 h-5 accent-sky-600 shrink-0" ' + (on ? 'checked ' : '') + 'onchange="toggleHpMenu(' + m.id + ',this.checked)">'
+        + '<label class="flex items-center gap-2 flex-1 min-w-0 cursor-pointer"><input type="checkbox" class="w-5 h-5 accent-sky-600 shrink-0" ' + (on ? 'checked ' : '') + 'onchange="toggleHpMenu(' + (Number(m.id) || 0) + ',this.checked)">'
         + '<span class="min-w-0"><span class="block text-xs font-bold text-gray-800 break-words">' + (on ? (i + 1) + '. ' : '') + esc(m.name) + '</span>'
         + '<span class="block text-[11px] text-gray-500">' + esc(m.category || '') + '・¥' + (Number(m.price) || 0).toLocaleString() + '・' + (Number(m.time) || 0) + '分</span></span></label>'
-        + (on ? '<button type="button" aria-label="上へ" ' + (i === 0 ? 'disabled ' : '') + 'onclick="moveHpMenu(' + m.id + ',-1)" class="px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-700 font-bold cursor-pointer disabled:opacity-30">↑</button>'
-          + '<button type="button" aria-label="下へ" ' + (i === selected.length - 1 ? 'disabled ' : '') + 'onclick="moveHpMenu(' + m.id + ',1)" class="px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-700 font-bold cursor-pointer disabled:opacity-30">↓</button>' : '')
+        + (on ? '<button type="button" aria-label="上へ" ' + (i === 0 ? 'disabled ' : '') + 'onclick="moveHpMenu(' + (Number(m.id) || 0) + ',-1)" class="px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-700 font-bold cursor-pointer disabled:opacity-30">↑</button>'
+          + '<button type="button" aria-label="下へ" ' + (i === selected.length - 1 ? 'disabled ' : '') + 'onclick="moveHpMenu(' + (Number(m.id) || 0) + ',1)" class="px-2.5 py-1.5 rounded-lg bg-gray-100 text-gray-700 font-bold cursor-pointer disabled:opacity-30">↓</button>' : '')
         + '</div>';
       box.innerHTML = (selected.map((m, i) => row(m, i, true)).join('')
         || '<p class="text-xs text-gray-400">まだ選ばれていません。下から選んでください。</p>')
@@ -2911,20 +2921,22 @@ function showTab(tabName) {
         return `
           <div class="p-3 bg-white border rounded-xl text-xs space-y-2">
             <div class="font-bold text-gray-800 flex justify-between items-center">
-              <span>${r.date} ${r.time}〜 : ${r.name} 様</span>
-              <button type="button" onclick="fallbackCopy(\`${text.replace(/`/g, '\\`')}\`)" class="px-2.5 py-1 bg-amber-500 text-slate-900 font-bold rounded-lg shadow-sm hover:bg-amber-400">
+              <span>${esc(r.date)} ${esc(r.time)}〜 : ${esc(r.name)} 様</span>
+              <button type="button" onclick="fallbackCopy(${jsq(text)})" class="px-2.5 py-1 bg-amber-500 text-slate-900 font-bold rounded-lg shadow-sm hover:bg-amber-400">
                 文面をコピー
               </button>
             </div>
-            <pre class="bg-gray-50 p-2 rounded border text-[11px] text-gray-600 whitespace-pre-wrap font-sans">${text}</pre>
-            ${r.email && r.rid ? `<button type="button" onclick="sendConfirmOne('${r.rid}')" class="mr-2 px-3 py-1.5 bg-slate-900 text-white font-bold rounded-lg text-[11px]">✉ ワンクリックで送る</button>` : ''}${r.email ? `<a href="mailto:${esc(r.email)}?subject=${encodeURIComponent('【RHP hair design】ご予約のご確認')}&body=${encodeURIComponent(text)}" class="inline-block px-3 py-1.5 bg-slate-800 text-white font-bold rounded-lg text-[11px]">✉ メールアプリで開く</a>` : ''}
+            <pre class="bg-gray-50 p-2 rounded border text-[11px] text-gray-600 whitespace-pre-wrap font-sans">${esc(text)}</pre>
+            ${r.email && r.rid ? `<button type="button" onclick="sendConfirmOne(${jsq(r.rid)})" class="mr-2 px-3 py-1.5 bg-slate-900 text-white font-bold rounded-lg text-[11px]">✉ ワンクリックで送る</button>` : ''}${r.email ? `<a href="mailto:${encodeURIComponent(r.email || '')}?subject=${encodeURIComponent('【RHP hair design】ご予約のご確認')}&body=${encodeURIComponent(text)}" class="inline-block px-3 py-1.5 bg-slate-800 text-white font-bold rounded-lg text-[11px]">✉ メールアプリで開く</a>` : ''}
           </div>
         `;
       }).join('');
     }
 
     function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-    function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+    // onclick等へ文字列を渡す用: JSON文字列化してから属性用にesc（引用符・<・${}等でJSが壊れない）
+    function jsq(v) { return esc(JSON.stringify(String(v == null ? '' : v))); }
     let calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     let calSelected = ymd(new Date());
     function askDialog({ title, message = '', input = false, initial = '', placeholder = '', ok = 'OK', single = false, cancel = 'やめる' }) {
@@ -3200,7 +3212,7 @@ function showTab(tabName) {
     }
     function newRowHtml(i, withDate) {
       const isClose = String(i.kind).indexOf('close_') === 0, c = isClose ? 'bg-violet-100 text-violet-800' : i.kind === 'web_book' ? 'bg-sky-100 text-sky-800' : (i.kind === 'hp_book' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700');
-      return `<div class="flex gap-2 items-center text-xs p-2 rounded-xl border bg-amber-50 border-amber-300"><div class="min-w-0 flex-1 break-words cursor-pointer" onclick="jumpNew('${i.date}')"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500 text-white">NEW</span> <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${c}">${esc(NEW_LABEL[i.kind] || i.kind)}</span><div class="font-bold mt-0.5">${withDate ? esc(i.date.slice(5).replace('-', '/')) + ' ' : ''}${esc(i.time)}〜 ${esc(i.name)}${i.name ? ' 様' : ''}</div>${i.menu ? '<div class="text-gray-500">' + esc(i.menu) + '</div>' : ''}</div><button type="button" onclick="ackNewItems(['${i.id}'])" class="shrink-0 px-3 py-2 bg-slate-800 text-white font-bold rounded-lg cursor-pointer">${isClose ? '閉じる' : '確認'}</button></div>`;
+      return `<div class="flex gap-2 items-center text-xs p-2 rounded-xl border bg-amber-50 border-amber-300"><div class="min-w-0 flex-1 break-words cursor-pointer" onclick="jumpNew(${jsq(i.date)})"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-500 text-white">NEW</span> <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${c}">${esc(NEW_LABEL[i.kind] || i.kind)}</span><div class="font-bold mt-0.5">${withDate ? esc(i.date.slice(5).replace('-', '/')) + ' ' : ''}${esc(i.time)}〜 ${esc(i.name)}${i.name ? ' 様' : ''}</div>${i.menu ? '<div class="text-gray-500">' + esc(i.menu) + '</div>' : ''}</div><button type="button" onclick="ackNewItems([${jsq(i.id)}])" class="shrink-0 px-3 py-2 bg-slate-800 text-white font-bold rounded-lg cursor-pointer">${isClose ? '閉じる' : '確認'}</button></div>`;
     }
     function hpConflicts() {
       const todayS = ymd(new Date());
@@ -3208,7 +3220,7 @@ function showTab(tabName) {
         .sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
     }
     function hpConflictRowHtml(h, withDate) {
-      return `<div class="flex gap-2 items-center text-xs p-2 rounded-xl border bg-red-50 border-red-400"><div class="min-w-0 flex-1 break-words cursor-pointer" onclick="jumpNew('${h.date}')"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-600 text-white">被りあり</span> <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">ホットペッパー予約</span><div class="font-bold mt-0.5">${withDate ? esc(h.date.slice(5).replace('-', '/')) + ' ' : ''}${esc(h.time)}〜 ${esc(h.name)} 様</div>${h.menu ? '<div class="text-gray-500">' + esc(h.menu) + '</div>' : ''}<div class="text-red-700">既存の予約と重なっています。調整後に消し込みを入れてください。</div></div><div class="flex flex-col gap-1.5 shrink-0"><button type="button" onclick="resolveHpConflict('${h.no}')" class="px-3 py-2 bg-red-600 text-white font-bold rounded-lg cursor-pointer">消し込みを入れる</button><button type="button" onclick="markHpManual('${h.no}')" class="px-3 py-2 bg-white border border-gray-300 text-gray-700 font-bold rounded-lg cursor-pointer">手で入れた</button></div></div>`;
+      return `<div class="flex gap-2 items-center text-xs p-2 rounded-xl border bg-red-50 border-red-400"><div class="min-w-0 flex-1 break-words cursor-pointer" onclick="jumpNew(${jsq(h.date)})"><span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-red-600 text-white">被りあり</span> <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">ホットペッパー予約</span><div class="font-bold mt-0.5">${withDate ? esc(h.date.slice(5).replace('-', '/')) + ' ' : ''}${esc(h.time)}〜 ${esc(h.name)} 様</div>${h.menu ? '<div class="text-gray-500">' + esc(h.menu) + '</div>' : ''}<div class="text-red-700">既存の予約と重なっています。調整後に消し込みを入れてください。</div></div><div class="flex flex-col gap-1.5 shrink-0"><button type="button" onclick="resolveHpConflict(${jsq(h.no)})" class="px-3 py-2 bg-red-600 text-white font-bold rounded-lg cursor-pointer">消し込みを入れる</button><button type="button" onclick="markHpManual(${jsq(h.no)})" class="px-3 py-2 bg-white border border-gray-300 text-gray-700 font-bold rounded-lg cursor-pointer">手で入れた</button></div></div>`;
     }
     async function resolveHpConflict(no) {
       const h = (state.hpres || []).find(x => x.no === no); if (!h) return;
@@ -3298,7 +3310,7 @@ function showTab(tabName) {
         <div class="p-3 border rounded-xl bg-gray-50 space-y-2">
           <div class="font-bold text-gray-700">同じ設定にしたい日がほかにもあれば追加</div>
           <div class="flex gap-2"><input type="date" id="time-add-date" class="p-2.5 border rounded-xl bg-white flex-1 text-xs"><button type="button" onclick="addTimeDay()" class="px-3 py-2 bg-sky-600 text-white font-bold rounded-xl cursor-pointer">＋ 追加</button></div>
-          ${timeEditDays.length ? '<div class="flex flex-wrap gap-2">' + timeEditDays.slice().sort().map(d => `<span class="px-2 py-1 bg-white border rounded-full">${esc(d)} <button type="button" onclick="removeTimeDay('${d}')" class="text-red-400 ml-1 cursor-pointer">✕</button></span>`).join('') + '</div><p class="text-gray-500">休みの日が入っていると、営業日になります。</p>' : ''}
+          ${timeEditDays.length ? '<div class="flex flex-wrap gap-2">' + timeEditDays.slice().sort().map(d => `<span class="px-2 py-1 bg-white border rounded-full">${esc(d)} <button type="button" onclick="removeTimeDay(${jsq(d)})" class="text-red-400 ml-1 cursor-pointer">✕</button></span>`).join('') + '</div><p class="text-gray-500">休みの日が入っていると、営業日になります。</p>' : ''}
         </div>
         <div class="flex flex-col gap-2">
           <button type="button" onclick="confirmTimeEdit()" ${bad ? 'disabled' : ''} class="w-full py-3 font-bold rounded-xl ${bad ? 'bg-gray-200 text-gray-400' : 'bg-sky-600 text-white cursor-pointer'}">確定して戻る${timeEditDays.length ? '（' + (timeEditDays.length + 1) + '日分）' : ''}</button>
@@ -3380,7 +3392,7 @@ function showTab(tabName) {
         const hit = ext && extMatch(ext, r.dur, r.cat);
         const eff = hit ? base + (Number(ext.mins) || 0) : base;
         const closed = hit && extOneClosed(date, base, ext);
-        return `<div class="flex justify-between gap-2"><span>${r.label}</span><span class="font-bold">${toHHMM(eff)}まで${hit ? ` <span class="text-violet-700">（基本${toHHMM(base)}${(Number(ext.mins)||0) >= 0 ? '+' : ''}${Number(ext.mins)||0}分${ext.fixed ? '・開始固定' + ext.fixed : ''}）</span>` : ''}${closed ? ' <span class="text-red-600">延長枠は受付終了</span>' : ''}</span></div>`;
+        return `<div class="flex justify-between gap-2"><span>${r.label}</span><span class="font-bold">${toHHMM(eff)}まで${hit ? ` <span class="text-violet-700">（基本${toHHMM(base)}${(Number(ext.mins)||0) >= 0 ? '+' : ''}${Number(ext.mins)||0}分${ext.fixed ? '・開始固定' + esc(ext.fixed) : ''}）</span>` : ''}${closed ? ' <span class="text-red-600">延長枠は受付終了</span>' : ''}</span></div>`;
       }).join('');
       const chip = (on, onclick, label) => `<button type="button" onclick="${onclick}" class="px-2.5 py-1.5 rounded-full text-[11px] font-bold cursor-pointer ${on ? 'bg-violet-600 text-white' : 'bg-white border border-gray-300 text-gray-600'}">${label}</button>`;
       const pr = extProposal(date);
@@ -3396,7 +3408,7 @@ function showTab(tabName) {
       return `<div class="mt-2 p-3 rounded-xl border border-violet-200 bg-violet-50 text-xs space-y-2">
         <div class="font-bold text-violet-900">この日の最終受付 <span class="font-normal text-violet-700">（${esc(extDesc(ext))}）</span></div>
         <div class="space-y-0.5">${rows}</div>
-        ${pr ? `<button type="button" onclick="applyExtProposal('${date}')" class="w-full py-2.5 bg-violet-600 text-white font-bold rounded-xl cursor-pointer">💡 ${toHHMM(pr.head)}から${pr.label}1枠だけ開ける</button>` : ''}
+        ${pr ? `<button type="button" onclick="applyExtProposal(${jsq(date)})" class="w-full py-2.5 bg-violet-600 text-white font-bold rounded-xl cursor-pointer">💡 ${toHHMM(pr.head)}から${pr.label}1枠だけ開ける</button>` : ''}
         <div class="font-bold text-gray-700">① 対象メニュー</div>
         <div class="flex flex-wrap gap-1.5">${EXT_TARGETS.map(([k, l]) => chip(extUiTarget === k, `extUiTarget='${k}';renderAdminCalendar()`, l)).join('')}</div>
         <div class="font-bold text-gray-700">② 基本の最終受付から、どれだけ延ばすか</div>
@@ -3424,7 +3436,7 @@ function showTab(tabName) {
     function renderLastExtPeriods() {
       const el = document.getElementById('last-ext-period-list'); if (!el) return;
       const ps = (state.lastExt && state.lastExt.periods) || [];
-      el.innerHTML = ps.length ? ps.map(pr => `<div class="flex items-center gap-2 p-2 bg-white border rounded-xl"><span class="flex-1">${esc(pr.from)}〜${esc(pr.to)}：${esc(extTargetLabel(pr.target || 'all'))} ${(Number(pr.mins)||0) >= 0 ? '+' : ''}${Number(pr.mins)||0}分${pr.fixed ? '／開始固定' + esc(pr.fixed) : ''}${pr.one ? '／1件で閉じる' : ''}</span><button type="button" onclick="deleteLastExtPeriod('${esc(pr.id)}')" class="px-2.5 py-1.5 bg-red-100 text-red-600 font-bold rounded-lg cursor-pointer">削除</button></div>`).join('')
+      el.innerHTML = ps.length ? ps.map(pr => `<div class="flex items-center gap-2 p-2 bg-white border rounded-xl"><span class="flex-1">${esc(pr.from)}〜${esc(pr.to)}：${esc(extTargetLabel(pr.target || 'all'))} ${(Number(pr.mins)||0) >= 0 ? '+' : ''}${Number(pr.mins)||0}分${pr.fixed ? '／開始固定' + esc(pr.fixed) : ''}${pr.one ? '／1件で閉じる' : ''}</span><button type="button" onclick="deleteLastExtPeriod(${jsq(pr.id)})" class="px-2.5 py-1.5 bg-red-100 text-red-600 font-bold rounded-lg cursor-pointer">削除</button></div>`).join('')
         : '<p class="text-gray-500">期間設定はまだありません。</p>';
     }
     function addLastExtPeriod() {
@@ -3541,7 +3553,7 @@ function showTab(tabName) {
       const hoursNote = hoursNote0 + ruleNote;
       h += `<div class="mt-3 bg-white border rounded-2xl p-3 shadow-sm"><div class="font-bold text-sm mb-1">${calSelected} のご予約${closedNow ? '（休業日）' : ''}</div><p class="text-[10px] text-gray-400 mb-1">休みや営業時間を変えるときは、上の「休日設定」「時間設定」を使います。</p>${hoursNote}${renderLastExtPanel(calSelected)}${hpConflicts().filter(h => h.date === calSelected).map(h => hpConflictRowHtml(h, false)).join('')}${newItems().filter(i => i.date === calSelected).map(i => newRowHtml(i, false)).join('')}<p class="text-[10px] text-gray-500 mb-2">ホットペッパー等で埋まった時間は「消し込み」を押すと、こちらの予約画面でも埋まります。</p><div class="space-y-1.5">` + times.map(t => {
         const rs = dayRes.filter(r => r.time === t);
-        if (rs.length) return rs.map(r => row(t, `<div class="min-w-0 flex-1 break-words cursor-pointer" onclick="openCheckout(${r.id})"><div class="font-bold">${esc(r.name)} 様 ${visitFor(r.id) ? '<span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-emerald-600 text-white">会計済</span> ' : ''}<span class="font-normal text-gray-500">(${esc(r.phone || '電話番号なし')})</span>${r.source ? ` <span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-200">${esc(r.source)}</span>` : ''}${((state.newlog || {})['close_' + r.rid] || {}).seen === true ? ' <span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">SB閉じ済</span>' : ''}</div><div class="text-gray-600">${esc(r.menu)}${r.dur ? `（${r.dur}分）` : ''}</div>${r.note ? `<div class="text-amber-700">📝 ${esc(r.note)}</div>` : ''}</div>` + '<div class="flex flex-col gap-1.5 shrink-0">' + btn('bg-amber-500 text-slate-900', `openCheckout(${r.id})`, '会計') + btn('bg-sky-100 text-sky-800', `openKarteFor(${r.id})`, 'カルテ') + btn('bg-violet-100 text-violet-800', `adjustTimeRes(${r.id})`, '時間調整') + '<div class="flex gap-1.5">' + btn('bg-violet-50 text-violet-800 flex-1', `nudgeRes(${r.id},-30)`, '−30分') + btn('bg-violet-50 text-violet-800 flex-1', `nudgeRes(${r.id},30)`, '＋30分') + '</div>' + btn('bg-red-100 text-red-600 leading-tight', `deleteReservation(${r.id})`, '予約を<br>取り消す') + '</div>', 'bg-amber-50 border-amber-200')).join('');
+        if (rs.length) return rs.map(r => row(t, `<div class="min-w-0 flex-1 break-words cursor-pointer" onclick="openCheckout(${Number(r.id) || 0})"><div class="font-bold">${esc(r.name)} 様 ${visitFor(r.id) ? '<span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-emerald-600 text-white">会計済</span> ' : ''}<span class="font-normal text-gray-500">(${esc(r.phone || '電話番号なし')})</span>${r.source ? ` <span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-200">${esc(r.source)}</span>` : ''}${((state.newlog || {})['close_' + r.rid] || {}).seen === true ? ' <span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-violet-100 text-violet-800">SB閉じ済</span>' : ''}</div><div class="text-gray-600">${esc(r.menu)}${r.dur ? `（${Number(r.dur) || 0}分）` : ''}</div>${r.note ? `<div class="text-amber-700">📝 ${esc(r.note)}</div>` : ''}</div>` + '<div class="flex flex-col gap-1.5 shrink-0">' + btn('bg-amber-500 text-slate-900', `openCheckout(${Number(r.id) || 0})`, '会計') + btn('bg-sky-100 text-sky-800', `openKarteFor(${Number(r.id) || 0})`, 'カルテ') + btn('bg-violet-100 text-violet-800', `adjustTimeRes(${Number(r.id) || 0})`, '時間調整') + '<div class="flex gap-1.5">' + btn('bg-violet-50 text-violet-800 flex-1', `nudgeRes(${Number(r.id) || 0},-30)`, '−30分') + btn('bg-violet-50 text-violet-800 flex-1', `nudgeRes(${Number(r.id) || 0},30)`, '＋30分') + '</div>' + btn('bg-red-100 text-red-600 leading-tight', `deleteReservation(${Number(r.id) || 0})`, '予約を<br>取り消す') + '</div>', 'bg-amber-50 border-amber-200')).join('');
         const k = slotKey(calSelected, t), v = state.slots[k];
         if (v === 'BLOCK') { const rid = blockRid(calSelected, t), done = visitFor(rid); return row(t, `<div class="flex-1 min-w-0 break-words pt-1 text-slate-700 cursor-pointer" onclick="openBlockCheckout('${calSelected}','${t}')">🚫 <b>消し込み済み</b> ${done ? '<span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-emerald-600 text-white">会計済</span> ' : ''}${esc(state.blockMemos[k] || state.blocks[k] || '')}</div><div class="flex flex-col gap-1.5 shrink-0">` + btn('bg-amber-500 text-slate-900', `openBlockCheckout('${calSelected}','${t}')`, '会計') + btn('bg-sky-100 text-sky-800', `openBlockKarte('${calSelected}','${t}')`, 'カルテ') + btn('bg-emerald-600 text-white', `convertBlock('${calSelected}','${t}')`, '予約に変更') + btn('bg-violet-100 text-violet-800', `adjustTimeBlock('${calSelected}','${t}')`, '時間調整') + '<div class="flex gap-1.5">' + btn('bg-violet-50 text-violet-800 flex-1', `nudgeBlock('${calSelected}','${t}',-30)`, '−30分') + btn('bg-violet-50 text-violet-800 flex-1', `nudgeBlock('${calSelected}','${t}',30)`, '＋30分') + '</div>' + btn('bg-gray-200 text-gray-700', `unblockSlot('${calSelected}','${t}')`, '解除') + '</div>', 'blk-row'); }
         if (v) return row(t, '<div class="flex-1 pt-1">↑ ご予約の施術中</div>', 'run-row');
@@ -3644,7 +3656,7 @@ function showTab(tabName) {
         return `<div class="hp-row p-2.5 border rounded-xl text-xs space-y-1.5 ${done ? 'bg-gray-100' : 'bg-white'}" data-i="${i}" ${done ? 'data-done="1"' : ''}>
           <label class="flex items-center gap-2 font-bold"><input type="checkbox" class="hp-chk w-4 h-4 accent-amber-500" ${done ? 'disabled' : 'checked'}>
             <span>${esc(r.date.slice(5).replace('-', '/'))}(${hpWd(r.date)}) ${esc(r.time)}</span><span class="font-normal text-gray-400">${esc(r.kind || "")} ${esc(r.rid)}</span>${done ? '<span class="text-green-700">登録済み</span>' : ''}</label>
-          <div class="flex gap-2"><input type="text" class="hp-name flex-1 min-w-0 p-2 border rounded-lg bg-gray-50" value="${esc(r.name)}" placeholder="お名前"><span class="flex items-center gap-1"><input type="number" class="hp-dur w-16 p-2 border rounded-lg bg-gray-50" value="${r.dur}" min="30" step="30">分</span></div>
+          <div class="flex gap-2"><input type="text" class="hp-name flex-1 min-w-0 p-2 border rounded-lg bg-gray-50" value="${esc(r.name)}" placeholder="お名前"><span class="flex items-center gap-1"><input type="number" class="hp-dur w-16 p-2 border rounded-lg bg-gray-50" value="${Number(r.dur) || 0}" min="30" step="30">分</span></div>
           <input type="tel" class="hp-phone w-full p-2 border rounded-lg bg-gray-50" value="${esc(r.phone)}" placeholder="電話番号なし">
           <input type="email" class="hp-email w-full p-2 border rounded-lg bg-gray-50" value="${esc(r.email)}" placeholder="メールなし">
           <div class="text-gray-600 break-words">${esc(r.menu)}</div>
@@ -3829,9 +3841,9 @@ function showTab(tabName) {
       if (NON_CUSTOMER_MEMO_WORDS.some(w => guess.includes(w))) guess = '';
       const cats = orderedMenuCats(allMenus.map(m => m.category || 'その他'));
       const nearest = [...allMenus].sort((a, b) => Math.abs((Number(a.time) || 0) - g.dur) - Math.abs((Number(b.time) || 0) - g.dur) || a.id - b.id)[0];
-      const menuOpts = '<option value="">メニューを選ぶ</option>' + cats.map(c => '<optgroup label="' + esc(c) + '">' + allMenus.filter(m => (m.category || 'その他') === c).map(m => '<option value="' + m.id + '"' + (nearest && m.id === nearest.id ? ' selected' : '') + '>' + esc(m.name) + '（' + (Number(m.time) || 0) + '分）</option>').join('') + '</optgroup>').join('');
+      const menuOpts = '<option value="">メニューを選ぶ</option>' + cats.map(c => '<optgroup label="' + esc(c) + '">' + allMenus.filter(m => (m.category || 'その他') === c).map(m => '<option value="' + (Number(m.id) || 0) + '"' + (nearest && m.id === nearest.id ? ' selected' : '') + '>' + esc(m.name) + '（' + (Number(m.time) || 0) + '分）</option>').join('') + '</optgroup>').join('');
       const w = openSheet(`<div class="font-bold text-base">消し込みを予約に変更</div>
-        <div class="text-sm font-bold" style="color:#8a5a14">${esc(date)}　${esc(g.start)}〜${esc(toHHMM(g.e))}（${g.dur}分）</div>
+        <div class="text-sm font-bold" style="color:#8a5a14">${esc(date)}　${esc(g.start)}〜${esc(toHHMM(g.e))}（${Number(g.dur) || 0}分）</div>
         ${memo ? '<div class="text-xs text-gray-500 break-words">消し込みのメモ：' + esc(memo) + '</div>' : ''}
         <div class="pb-step"><span class="pb-no">1</span>お客様（既存のお客様は検索できます）</div>
         <input type="text" class="cv-search ${inputCls}" placeholder="🔍 既存のお客様を検索（名前・ふりがな・電話番号）" autocomplete="off">
@@ -3843,7 +3855,7 @@ function showTab(tabName) {
         <div class="pb-step"><span class="pb-no">2</span>メニュー</div>
         <select class="cv-menu ${inputCls}">${menuOpts}</select>
         <div class="pb-step"><span class="pb-no">3</span>所要時間</div>
-        <div class="flex items-center gap-2 text-sm"><input type="number" class="cv-dur w-24 p-2.5 border rounded-xl" value="${g.dur}" min="30" step="30"><span>分（消し込みの長さが初期値です）</span></div>
+        <div class="flex items-center gap-2 text-sm"><input type="number" class="cv-dur w-24 p-2.5 border rounded-xl" value="${Number(g.dur) || 0}" min="30" step="30"><span>分（消し込みの長さが初期値です）</span></div>
         <div class="pb-step"><span class="pb-no">4</span>メモ</div>
         <input type="text" class="cv-note ${inputCls}" maxlength="300" placeholder="メモ" value="${esc(memo)}">
         ${sheetButtons('予約に変更する')}`);
@@ -3984,7 +3996,7 @@ function showTab(tabName) {
       applyMenuFilter();
       // 家族（2人目以降）：お名前とメニューを選ぶ。時間は自動で足される
       const fam = [];
-      const famOpts = '<option value="">メニューを選ぶ</option>' + cats.map(c => '<optgroup label="' + esc(c) + '">' + allMenus.filter(m => (m.category || 'その他') === c).map(m => '<option value="' + m.id + '">' + esc(m.name) + '</option>').join('') + '</optgroup>').join('');
+      const famOpts = '<option value="">メニューを選ぶ</option>' + cats.map(c => '<optgroup label="' + esc(c) + '">' + allMenus.filter(m => (m.category || 'その他') === c).map(m => '<option value="' + (Number(m.id) || 0) + '">' + esc(m.name) + '</option>').join('') + '</optgroup>').join('');
       const famEl = w.querySelector('.pb-fam');
       const famMenus = () => fam.map(f => ({ name: f.name.trim().replace(/[、：]/g, ' '), menu: allMenus.find(m => m.id === f.menuId) || null })).filter(f => f.menu && f.name);
       const famDur = () => famMenus().reduce((s0, f) => s0 + familyMenuDur(f.menu), 0);
@@ -4087,16 +4099,16 @@ function showTab(tabName) {
         <div class="p-3.5 border rounded-2xl bg-white shadow-sm space-y-2 text-xs">
           <div class="flex justify-between items-start flex-wrap gap-2">
             <div>
-              <span class="font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded text-[10px]">ID: #${r.id}</span>
-              <div class="font-bold text-gray-800 text-sm mt-1">${r.date} ${r.time}〜</div>
-              <div class="text-gray-700 font-bold">${r.name} 様 (${r.phone})${r.kana ? ` <span class="text-xs font-normal text-gray-500">${esc(r.kana)}</span>` : ''}</div>
-              <div class="text-gray-500">${r.menu}</div>
+              <span class="font-bold text-amber-700 bg-amber-100 px-2 py-0.5 rounded text-[10px]">ID: #${Number(r.id) || 0}</span>
+              <div class="font-bold text-gray-800 text-sm mt-1">${esc(r.date)} ${esc(r.time)}〜</div>
+              <div class="text-gray-700 font-bold">${esc(r.name)} 様 (${esc(r.phone)})${r.kana ? ` <span class="text-xs font-normal text-gray-500">${esc(r.kana)}</span>` : ''}</div>
+              <div class="text-gray-500">${esc(r.menu)}</div>
               ${r.note ? `<div class="text-amber-700 mt-1">📝 ${esc(r.note)}</div>` : ''}
             </div>
           </div>
           <div class="pt-2 border-t flex flex-wrap gap-2 items-center">
-            ${r.email && r.rid ? `<button type="button" onclick="sendConfirmOne('${r.rid}')" class="px-3 py-1.5 bg-slate-900 text-white font-bold rounded-xl cursor-pointer shadow-sm">✉ 確認メールを送る</button>` : '<span class="text-[11px] text-gray-400">メール未登録</span>'}
-            <button type="button" onclick="copyConfirmEmail(${r.id})" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold rounded-xl cursor-pointer shadow-sm flex items-center gap-1">
+            ${r.email && r.rid ? `<button type="button" onclick="sendConfirmOne(${jsq(r.rid)})" class="px-3 py-1.5 bg-slate-900 text-white font-bold rounded-xl cursor-pointer shadow-sm">✉ 確認メールを送る</button>` : '<span class="text-[11px] text-gray-400">メール未登録</span>'}
+            <button type="button" onclick="copyConfirmEmail(${Number(r.id) || 0})" class="px-3 py-1.5 bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold rounded-xl cursor-pointer shadow-sm flex items-center gap-1">
               <i class="fa-solid fa-envelope"></i> 確認メール文面をコピー
             </button>
           </div>
@@ -4192,7 +4204,7 @@ function showTab(tabName) {
       if (!container) return;
       container.innerHTML = state.customHolidays.map(h => `
         <span class="inline-flex items-center gap-1 px-3 py-1 bg-red-50 text-red-600 border border-red-200 rounded-xl font-bold">
-          ${h} <button type="button" onclick="removeCustomHoliday('${h}')" class="text-red-400 hover:text-red-700 ml-1">✕</button>
+          ${esc(h)} <button type="button" onclick="removeCustomHoliday(${jsq(h)})" class="text-red-400 hover:text-red-700 ml-1">✕</button>
         </span>
       `).join('');
     }
@@ -4381,7 +4393,7 @@ function showTab(tabName) {
     }
     function openPhoto(p, onDelete) {
       const w = openSheet(''), box = w.firstElementChild;
-      box.innerHTML = `<img src="${p.data}" class="w-full rounded-xl"><div class="text-xs text-gray-500">${esc(p.date)}（${p.q === 'hi' ? '高画質' : '標準'}）</div><div class="flex gap-2"><button type="button" class="ph-del flex-1 py-2.5 bg-red-100 text-red-600 font-bold rounded-xl text-xs cursor-pointer">この写真を削除</button><button type="button" class="ph-close flex-1 py-2.5 bg-gray-200 text-gray-700 font-bold rounded-xl text-xs cursor-pointer">閉じる</button></div>`;
+      box.innerHTML = `<img src="${esc(p.data)}" class="w-full rounded-xl"><div class="text-xs text-gray-500">${esc(p.date)}（${p.q === 'hi' ? '高画質' : '標準'}）</div><div class="flex gap-2"><button type="button" class="ph-del flex-1 py-2.5 bg-red-100 text-red-600 font-bold rounded-xl text-xs cursor-pointer">この写真を削除</button><button type="button" class="ph-close flex-1 py-2.5 bg-gray-200 text-gray-700 font-bold rounded-xl text-xs cursor-pointer">閉じる</button></div>`;
       box.querySelector('.ph-close').onclick = () => w.remove();
       box.querySelector('.ph-del').onclick = async () => {
         if (!(await askDialog({ title: 'この写真を削除しますか？', ok: '削除する' }))) return;
@@ -4397,7 +4409,7 @@ function showTab(tabName) {
       const renderPhotos = () => {
         const el = box.querySelector('.kt-photos'); if (!el) return;
         if (photos === null) { el.innerHTML = '<p class="text-xs text-gray-400 col-span-3">読み込み中…</p>'; return; }
-        el.innerHTML = photos.map(p => `<img src="${p.data}" data-id="${p.id}" class="kt-ph w-full aspect-square object-cover rounded-lg border cursor-pointer">`).join('') || '<p class="text-xs text-gray-400 col-span-3">まだありません。</p>';
+        el.innerHTML = photos.map(p => `<img src="${esc(p.data)}" data-id="${esc(p.id)}" class="kt-ph w-full aspect-square object-cover rounded-lg border cursor-pointer">`).join('') || '<p class="text-xs text-gray-400 col-span-3">まだありません。</p>';
         el.querySelectorAll('.kt-ph').forEach(im => { im.onclick = () => { const p = photos.find(x => x.id === im.dataset.id); if (p) openPhoto(p, id => { photos = photos.filter(x => x.id !== id); renderPhotos(); }); }; });
       };
       const bindPhotos = () => {
@@ -4427,13 +4439,13 @@ function showTab(tabName) {
           body = `<p class="text-xs text-gray-500">このお客様のカルテは、まだありません。</p><button type="button" class="kt-new w-full py-3 bg-amber-500 text-slate-900 font-bold rounded-xl text-sm cursor-pointer">カルテを作る</button>`;
         } else {
           const logs = (k.logs || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)) || (b.id - a.id));
-          const logCard = l => `<div class="text-xs p-2 border rounded-xl bg-white"><div class="flex justify-between gap-2"><span class="font-bold">${esc(l.date)}　${esc(l.menu || '')}</span><button type="button" data-id="${l.id}" class="kt-log-del shrink-0 text-red-500 cursor-pointer">削除</button></div>${l.mix ? `<div class="text-gray-700">🧪 ${esc(l.mix)}</div>` : ''}${l.note ? `<div class="text-gray-500 break-words">${esc(l.note)}</div>` : ''}</div>`;
+          const logCard = l => `<div class="text-xs p-2 border rounded-xl bg-white"><div class="flex justify-between gap-2"><span class="font-bold">${esc(l.date)}　${esc(l.menu || '')}</span><button type="button" data-id="${esc(l.id)}" class="kt-log-del shrink-0 text-red-500 cursor-pointer">削除</button></div>${l.mix ? `<div class="text-gray-700">🧪 ${esc(l.mix)}</div>` : ''}${l.note ? `<div class="text-gray-500 break-words">${esc(l.note)}</div>` : ''}</div>`;
           if (selLog === null || !logs.some(l => String(l.id) === String(selLog))) selLog = logs.length ? logs[0].id : null;
           const thisYear = String(new Date().getFullYear());
           let logPart;
           if (!logs.length) logPart = '<p class="text-xs text-gray-400">まだありません。</p>';
           else if (logs.length < 3 || showAllLogs) logPart = (logs.length >= 3 ? '<button type="button" class="kt-log-pick text-xs text-amber-700 font-bold cursor-pointer pb-1">日付を選んで見る －</button>' : '') + `<div class="space-y-1.5">${logs.map(logCard).join('')}</div>`;
-          else logPart = `<div class="flex gap-1.5 overflow-x-auto pb-1">${logs.map(l => { const on = String(l.id) === String(selLog), d = String(l.date); const lab = d.slice(0, 4) === thisYear ? d.slice(5).replace('-', '/') : d.slice(2).replace(/-/g, '/'); return `<button type="button" data-id="${l.id}" class="kt-log-chip shrink-0 px-3 py-1.5 text-xs font-bold border cursor-pointer ${on ? 'on bg-slate-900 text-white border-slate-900' : 'bg-white text-gray-700'}">${esc(lab)}</button>`; }).join('')}</div><div class="space-y-1.5">${logCard(logs.find(l => String(l.id) === String(selLog)))}</div><button type="button" class="kt-log-all text-xs text-amber-700 font-bold cursor-pointer pt-1">全部を新しい順に見る ＋</button>`;
+          else logPart = `<div class="flex gap-1.5 overflow-x-auto pb-1">${logs.map(l => { const on = String(l.id) === String(selLog), d = String(l.date); const lab = d.slice(0, 4) === thisYear ? d.slice(5).replace('-', '/') : d.slice(2).replace(/-/g, '/'); return `<button type="button" data-id="${esc(l.id)}" class="kt-log-chip shrink-0 px-3 py-1.5 text-xs font-bold border cursor-pointer ${on ? 'on bg-slate-900 text-white border-slate-900' : 'bg-white text-gray-700'}">${esc(lab)}</button>`; }).join('')}</div><div class="space-y-1.5">${logCard(logs.find(l => String(l.id) === String(selLog)))}</div><button type="button" class="kt-log-all text-xs text-amber-700 font-bold cursor-pointer pt-1">全部を新しい順に見る ＋</button>`;
           body = `<div class="text-xs font-bold text-gray-700">ふりがな（任意）</div>
             <input type="text" class="kt-kana ${inputCls}" maxlength="40" placeholder="例：やまだ たろう" value="${esc(k.kana || '')}">
             <button type="button" class="kt-kana-save w-full py-2.5 bg-slate-900 text-white font-bold rounded-xl text-xs cursor-pointer">ふりがなを保存</button>
@@ -4600,9 +4612,9 @@ function showTab(tabName) {
         }
         saveKartes();
         // 3) 来店履歴
-        let vch = false;
-        state.visits.forEach(v => { if (keySet.has(mgKeyOf(v.name, v.phone)) && (v.name !== main.name || v.phone !== phone)) { v.name = main.name; v.phone = phone; vch = true; } });
-        if (vch) { cloud.set('rhp_visits_nocoup', JSON.stringify(state.visits)); renderVisits(); }
+        const vYears = new Set();
+        state.visits.forEach(v => { if (keySet.has(mgKeyOf(v.name, v.phone)) && (v.name !== main.name || v.phone !== phone)) { v.name = main.name; v.phone = phone; vYears.add(visitYearOf(v)); } });
+        if (vYears.size) { saveVisitYears([...vYears]); renderVisits(); }
         // 4) 予約
         let fail = 0;
         const rs = (state.reservations || []).filter(r => keySet.has(mgKeyOf(r.name, r.phone)) && (r.name !== main.name || r.phone !== phone));
@@ -4803,7 +4815,7 @@ function showTab(tabName) {
       else if (clPendingOpen) arr = pend;
       else { el.innerHTML = '<p class="text-gray-500">上のボタンで「渡していない人」を出します。お名前で検索すると、全員から探せます。</p>'; return; }
       const shown = arr.slice(0, 30);
-      let h = shown.map(c => `<div class="flex items-center justify-between gap-2 p-2.5 border rounded-xl bg-gray-50"><div class="min-w-0"><div class="font-bold text-gray-800 truncate">${clEsc(c.name)} 様</div><div class="text-gray-500">${clEsc(c.phone)}${given[c.key] ? '（渡し済み）' : '（まだ渡していません）'}</div></div><div class="flex flex-col gap-1.5 shrink-0"><button type="button" onclick="copyCustLink('${c.key}')" class="px-3 py-2 bg-amber-500 text-slate-900 font-bold rounded-xl whitespace-nowrap cursor-pointer">リンクをコピー</button>${given[c.key] ? `<button type="button" onclick="clMarkGiven('${c.key}', false)" class="px-3 py-1.5 bg-gray-200 text-gray-600 font-bold rounded-xl whitespace-nowrap cursor-pointer">渡した印を外す</button>` : `<button type="button" onclick="clMarkGiven('${c.key}', true)" class="px-3 py-1.5 bg-emerald-600 text-white font-bold rounded-xl whitespace-nowrap cursor-pointer">渡した</button>`}</div></div>`).join('');
+      let h = shown.map(c => `<div class="flex items-center justify-between gap-2 p-2.5 border rounded-xl bg-gray-50"><div class="min-w-0"><div class="font-bold text-gray-800 truncate">${clEsc(c.name)} 様</div><div class="text-gray-500">${clEsc(c.phone)}${given[c.key] ? '（渡し済み）' : '（まだ渡していません）'}</div></div><div class="flex flex-col gap-1.5 shrink-0"><button type="button" onclick="copyCustLink(${jsq(c.key)})" class="px-3 py-2 bg-amber-500 text-slate-900 font-bold rounded-xl whitespace-nowrap cursor-pointer">リンクをコピー</button>${given[c.key] ? `<button type="button" onclick="clMarkGiven(${jsq(c.key)}, false)" class="px-3 py-1.5 bg-gray-200 text-gray-600 font-bold rounded-xl whitespace-nowrap cursor-pointer">渡した印を外す</button>` : `<button type="button" onclick="clMarkGiven(${jsq(c.key)}, true)" class="px-3 py-1.5 bg-emerald-600 text-white font-bold rounded-xl whitespace-nowrap cursor-pointer">渡した</button>`}</div></div>`).join('');
       if (!shown.length) h = '<p class="text-gray-500">' + (q ? '該当するお客様がいません。' : '渡していないお客様はいません。') + '</p>';
       if (arr.length > shown.length) h += `<p class="text-gray-500">ほか ${arr.length - shown.length} 人。お名前で絞り込んでください。</p>`;
       el.innerHTML = h;
@@ -4836,7 +4848,7 @@ function showTab(tabName) {
       const on = 'bg-slate-900 text-white', off = 'bg-gray-100 text-gray-700';
       let list = '';
       if (w === 'up') {
-        list = (d.upcoming || []).map(x => `<div class="p-3 border rounded-xl bg-gray-50"><div class="font-bold text-gray-800 text-sm">${clEsc(mpDate(x.date))} ${clEsc(x.time)}</div><div class="text-xs text-gray-600 mt-1">${clEsc(x.menu)}</div>${x.c ? `<button type="button" onclick="mpOpen('${x.c}')" class="mt-2 w-full py-2.5 bg-white border font-bold rounded-xl text-xs cursor-pointer">この予約を確認・変更する</button>` : ''}</div>`).join('')
+        list = (d.upcoming || []).map(x => `<div class="p-3 border rounded-xl bg-gray-50"><div class="font-bold text-gray-800 text-sm">${clEsc(mpDate(x.date))} ${clEsc(x.time)}</div><div class="text-xs text-gray-600 mt-1">${clEsc(x.menu)}</div>${x.c ? `<button type="button" onclick="mpOpen(${jsq(x.c)})" class="mt-2 w-full py-2.5 bg-white border font-bold rounded-xl text-xs cursor-pointer">この予約を確認・変更する</button>` : ''}</div>`).join('')
           || '<p class="text-sm text-gray-500 text-center py-4">今後のご予約はありません。</p>';
         list += '<p class="text-[11px] text-gray-400 mt-2">※ ホットペッパーでのご予約は表示されません。</p>';
       } else {
@@ -4868,7 +4880,8 @@ function showTab(tabName) {
     function downloadCSV() {
       let csv = '予約ID,お名前,電話番号,メールアドレス,予約日,予約時間,メニュー\n';
       state.reservations.forEach(r => {
-        csv += `"${r.id}","${r.name}","${r.phone}","${r.email}","${r.date}","${r.time}","${r.menu}"\n`;
+        const cell = v => '"' + String(v == null ? '' : v).replace(/"/g, '""').replace(/^[=+\-@\t\r]/, "'$&") + '"';
+        csv += [r.id, r.name, r.phone, r.email, r.date, r.time, r.menu].map(cell).join(',') + '\n';
       });
       const blob = new Blob([new Uint8Array([0xEF, 0xBB, 0xBF]), csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
@@ -4884,9 +4897,136 @@ function showTab(tabName) {
     state.products = []; state.visits = []; state.prodGenres = [...DEFAULT_PROD_GENRES];
     const yen = n => Number(n || 0).toLocaleString() + '円';
     const visitFor = id => state.visits.find(v => v.resId === id);
+    // ---- 来店履歴の年分割保存 ----
+    // 旧: rhp_visits_nocoup に全件。 新: rhp_visits_YYYY_nocoup（年ごと）＋ rhp_visits_index_nocoup（索引）。
+    // 旧キーは移行後も消さず、読み取り専用の控えとして残す。索引が無い間は旧キー＋年キーを合体して読み直すので、
+    // 移行途中で失敗しても旧キーが正のままになり、二重計上にもならない。
+    let visitsSplitReady = false;   // 年分割が完了し、年キーだけが正の状態か
+    let visitsMigrating = false;
+    let visitsMigToastShown = false;
+    let visitsPendingYears = null;  // 移行中に編集された年（移行完了後に書き直す）
+    function visitYearKey(y) { return 'rhp_visits_' + y + '_nocoup'; }
+    function visitYearOf(v) {
+      const m = String((v && v.date) || '').match(/^(\d{4})-/);
+      if (m) return m[1];
+      const t = Number(v && v.id);
+      if (t > 0) { const y = new Date(t).getFullYear(); if (y >= 2000 && y <= 2100) return String(y); }
+      return String(new Date().getFullYear());
+    }
+    function groupVisitsByYear(arr) {
+      const g = {};
+      (arr || []).forEach(v => { const y = visitYearOf(v); (g[y] = g[y] || []).push(v); });
+      return g;
+    }
+    function cachedVisitYears() {
+      return Object.keys(cloud.cache || {}).map(k => { const m = k.match(/^rhp_visits_(\d{4})_nocoup$/); return m ? m[1] : null; }).filter(Boolean).sort();
+    }
+    function parseVisitArr(raw) { try { const a = raw ? JSON.parse(raw) : null; return Array.isArray(a) ? a : null; } catch (e) { return null; } }
+    function dedupeVisits(list) {
+      // 同じidは1件だけ残す。日付の年と一致する記録を優先し、次に後から来た方（年キー側）を優先する
+      const byId = new Map(), noId = [];
+      (list || []).forEach(v => {
+        if (!v || typeof v !== 'object') return;
+        if (v.id == null) { noId.push(v); return; }
+        const k = String(v.id), cur = byId.get(k);
+        if (!cur) { byId.set(k, v); return; }
+        const curOk = cur.__fromYear === visitYearOf(cur), newOk = v.__fromYear === visitYearOf(v);
+        if (newOk || !curOk) byId.set(k, v);
+      });
+      const out = [...byId.values(), ...noId];
+      out.forEach(v => { delete v.__fromYear; });
+      return out;
+    }
+    function visitsIndexValue(years) {
+      return JSON.stringify({ years: [...new Set(years)].sort(), migrated: true, updatedAt: Date.now() });
+    }
+    // 指定した年だけ書き直す。年分割がまだ済んでいなければ、全年を書いて分割を完了させる（旧キーだけが正の状態で索引だけ作らない）
+    function saveVisitYears(years) {
+      if (visitsMigrating) { visitsPendingYears = new Set([...(visitsPendingYears || []), ...(years || [])]); return; }
+      const groups = groupVisitsByYear(state.visits);
+      const targets = visitsSplitReady ? [...new Set(years || [])] : Object.keys(groups);
+      targets.forEach(y => cloud.set(visitYearKey(y), JSON.stringify(groups[y] || [])));
+      const allYears = [...new Set([...cachedVisitYears(), ...targets, ...Object.keys(groups)])].sort();
+      cloud.set('rhp_visits_index_nocoup', visitsIndexValue(allYears));
+      visitsSplitReady = true;
+    }
+    async function migrateVisitsToYears(merged, legacyCount) {
+      if (visitsMigrating) return;
+      visitsMigrating = true;
+      try {
+        const groups = groupVisitsByYear(merged);
+        const years = Object.keys(groups).sort();
+        const total = years.reduce((n, y) => n + groups[y].length, 0);
+        if (total !== merged.length) throw new Error('件数が一致しません');
+        const entries = {};
+        years.forEach(y => { entries[visitYearKey(y)] = JSON.stringify(groups[y]); });
+        entries['rhp_visits_index_nocoup'] = visitsIndexValue(years);
+        const stale = cachedVisitYears().filter(y => !groups[y]).map(visitYearKey);
+        if (cloud.saveBatchAdmin) {
+          await cloud.saveBatchAdmin(entries, stale); // 一括書き込み（全部成功か、全部なし）
+        } else if (cloud.save) {
+          for (const y of years) await cloud.save(visitYearKey(y), entries[visitYearKey(y)]);
+          await cloud.save('rhp_visits_index_nocoup', entries['rhp_visits_index_nocoup']); // 索引は最後
+        } else {
+          return; // 保存の準備ができていない。次回の読み込みで再試行する
+        }
+        Object.entries(entries).forEach(([k, v]) => { cloud.cache[k] = v; });
+        stale.forEach(k => { delete cloud.cache[k]; });
+        visitsSplitReady = true;
+        if (legacyCount > 0 && !visitsMigToastShown) {
+          visitsMigToastShown = true;
+          showToast('来店履歴を年ごとに分けました', '全' + merged.length + '件を' + (years.length ? years[0] + '年〜' + years[years.length - 1] + '年' : '') + 'に分割して保存しました。見え方は今までどおりです。');
+        }
+      } catch (e) {
+        console.error('来店履歴の年分割に失敗しました（旧データが正のままです）', e);
+        visitsSplitReady = false;
+      } finally {
+        visitsMigrating = false;
+        if (visitsPendingYears && visitsPendingYears.size) {
+          const ys = [...visitsPendingYears]; visitsPendingYears = null;
+          saveVisitYears(ys);
+        }
+      }
+    }
+    function loadVisits() {
+      if (visitsMigrating) return; // 移行中は今の state.visits を上書きしない
+      const idx = (() => { try { const v = cloud.get('rhp_visits_index_nocoup'); const o = v ? JSON.parse(v) : null; return o && typeof o === 'object' ? o : null; } catch (e) { return null; } })();
+      const years = cachedVisitYears();
+      const legacy = parseVisitArr(cloud.get('rhp_visits_nocoup'));
+      if (idx && idx.migrated) {
+        // 分割完了後：年キーだけが正（旧キーは控えなので読まない）
+        const list = [];
+        years.forEach(y => { (parseVisitArr(cloud.get(visitYearKey(y))) || []).forEach(v => list.push({ ...v, __fromYear: y })); });
+        state.visits = dedupeVisits(list);
+        visitsSplitReady = true;
+        return;
+      }
+      if (!legacy && !years.length) { state.visits = []; visitsSplitReady = false; return; }
+      // 未分割／移行途中：旧キーと年キーを合体（年キー側を優先）して読み、移行を試みる
+      const list = (legacy || []).map(v => ({ ...v }));
+      years.forEach(y => { (parseVisitArr(cloud.get(visitYearKey(y))) || []).forEach(v => list.push({ ...v, __fromYear: y })); });
+      state.visits = dedupeVisits(list);
+      visitsSplitReady = false;
+      if (!cloud.isAdmin || cloud.isAdmin()) migrateVisitsToYears(state.visits.slice(), legacy ? legacy.length : 0);
+    }
+    // 旧形式バックアップ（来店履歴が旧キー1つだけ）を復元するとき、年ごとに分けて入れる
+    window.__splitVisitsInAdminDocs = function (admin) {
+      if (!admin || typeof admin !== 'object') return admin;
+      const legacyDoc = admin['rhp_visits_nocoup'];
+      const hasYear = Object.keys(admin).some(k => /^rhp_visits_\d{4}_nocoup$/.test(k));
+      if (!legacyDoc || hasYear || admin['rhp_visits_index_nocoup']) return admin;
+      const arr = parseVisitArr(legacyDoc.value);
+      if (!arr) return admin;
+      const groups = groupVisitsByYear(arr);
+      const years = Object.keys(groups).sort();
+      const out = { ...admin };
+      years.forEach(y => { out[visitYearKey(y)] = { value: JSON.stringify(groups[y]), updatedAt: legacyDoc.updatedAt || Date.now() }; });
+      out['rhp_visits_index_nocoup'] = { value: visitsIndexValue(years), updatedAt: Date.now() };
+      return out; // 旧キーも控えとしてそのまま残す
+    };
     function loadAcct() {
       const g = (k, d) => { try { const v = cloud.get(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } };
-      state.products = g('rhp_products_nocoup', []); state.visits = g('rhp_visits_nocoup', []);
+      state.products = g('rhp_products_nocoup', []); loadVisits();
       state.prodGenres = g('rhp_prodgenres_nocoup', [...DEFAULT_PROD_GENRES]);
       if (!Array.isArray(state.prodGenres) || !state.prodGenres.length) state.prodGenres = [...DEFAULT_PROD_GENRES];
       if (!state.prodGenres.includes('その他')) state.prodGenres.push('その他');
@@ -4898,7 +5038,7 @@ function showTab(tabName) {
     function prodItemsHtml(g) {
       const list = state.products.filter(p => p.genre === g);
       if (!list.length) return '<p class="text-xs text-gray-400 p-1">このジャンルには商品がありません。</p>';
-      return list.map((p, k) => `<div class="flex justify-between items-center gap-2 text-xs p-2 border rounded-xl bg-gray-50"><span class="min-w-0 break-words flex-1">${esc(p.name)} ${yen(p.price)}</span><button type="button" onclick="moveProduct(${p.id},-1)" class="shrink-0 w-8 h-8 rounded-lg bg-white border font-bold cursor-pointer ${k === 0 ? 'opacity-30' : ''}">↑</button><button type="button" onclick="moveProduct(${p.id},1)" class="shrink-0 w-8 h-8 rounded-lg bg-white border font-bold cursor-pointer ${k === list.length - 1 ? 'opacity-30' : ''}">↓</button><button type="button" onclick="delProduct(${p.id})" class="shrink-0 text-red-500 cursor-pointer pl-1">削除</button></div>`).join('');
+      return list.map((p, k) => `<div class="flex justify-between items-center gap-2 text-xs p-2 border rounded-xl bg-gray-50"><span class="min-w-0 break-words flex-1">${esc(p.name)} ${yen(p.price)}</span><button type="button" onclick="moveProduct(${Number(p.id) || 0},-1)" class="shrink-0 w-8 h-8 rounded-lg bg-white border font-bold cursor-pointer ${k === 0 ? 'opacity-30' : ''}">↑</button><button type="button" onclick="moveProduct(${Number(p.id) || 0},1)" class="shrink-0 w-8 h-8 rounded-lg bg-white border font-bold cursor-pointer ${k === list.length - 1 ? 'opacity-30' : ''}">↓</button><button type="button" onclick="delProduct(${Number(p.id) || 0})" class="shrink-0 text-red-500 cursor-pointer pl-1">削除</button></div>`).join('');
     }
     function openProdModal(i) {
       const g = state.prodGenres[i]; if (g == null) return;
@@ -5033,14 +5173,14 @@ function showTab(tabName) {
       const head = co.fixed
         ? `<div class="min-w-0"><div class="font-bold text-base break-words">${esc(co.name)} 様</div><div class="text-[11px] text-gray-500">${esc(co.date)}${co.phone ? ' ／ ' + esc(co.phone) : ''}${co.visitId ? ' ／ 会計済（内容を直せます）' : ''}</div></div>`
         : `<div class="flex-1 space-y-2"><div class="grid grid-cols-2 gap-2"><input type="text" value="${esc(co.name)}" oninput="co.name=this.value" placeholder="お名前" class="${inp}"><input type="date" value="${esc(co.date)}" oninput="co.date=this.value" class="${inp}"></div><input type="tel" value="${esc(co.phone)}" oninput="co.phone=this.value" placeholder="お電話番号（任意）" class="${inp}"></div>`;
-      const cartH = co.cart.map((x, i) => `<div class="flex items-center gap-2 text-xs py-1.5 border-b"><span class="flex-1 min-w-0 break-words font-bold">${esc(x.n)}</span><span class="text-gray-500 shrink-0">${yen(x.p)}</span><button type="button" onclick="coQty(${i},-1)" class="w-7 h-7 rounded-lg bg-gray-100 font-bold cursor-pointer">−</button><span class="w-5 text-center font-bold">${x.q}</span><button type="button" onclick="coQty(${i},1)" class="w-7 h-7 rounded-lg bg-gray-100 font-bold cursor-pointer">＋</button></div>`).join('') || '<p class="text-xs text-gray-400 py-2">下のメニュー・商品をタップして追加します。</p>';
+      const cartH = co.cart.map((x, i) => `<div class="flex items-center gap-2 text-xs py-1.5 border-b"><span class="flex-1 min-w-0 break-words font-bold">${esc(x.n)}</span><span class="text-gray-500 shrink-0">${yen(x.p)}</span><button type="button" onclick="coQty(${i},-1)" class="w-7 h-7 rounded-lg bg-gray-100 font-bold cursor-pointer">−</button><span class="w-5 text-center font-bold">${Number(x.q) || 0}</span><button type="button" onclick="coQty(${i},1)" class="w-7 h-7 rounded-lg bg-gray-100 font-bold cursor-pointer">＋</button></div>`).join('') || '<p class="text-xs text-gray-400 py-2">下のメニュー・商品をタップして追加します。</p>';
       const tab = (k, l) => `<button type="button" onclick="coTab('${k}')" class="flex-1 py-2.5 rounded-xl text-xs font-bold cursor-pointer ${co.tab === k ? 'bg-slate-900 text-white' : 'bg-gray-100 text-gray-600'}">${l}</button>`;
       let mid;
       if (co.tab === 'disc') {
         mid = `<div class="p-3 space-y-2"><p class="text-xs text-gray-500">割引・サービスなど自由な項目です。割引はマイナスの金額（例 -500）で入れます。</p><input type="text" id="co-dn" placeholder="項目名（例：ご紹介割引）" class="${inp}"><input type="number" id="co-dp" placeholder="金額（割引は -500）" class="${inp}"><button type="button" onclick="coAddFree()" class="w-full py-2.5 bg-amber-500 text-slate-900 font-bold rounded-xl text-xs cursor-pointer">＋ 会計に追加</button></div>`;
       } else {
         const chips = genres.map((g, i) => `<button type="button" onclick="co.genre=${i};renderCheckout()" class="px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${i === co.genre ? 'bg-amber-500 text-slate-900' : (itemsOf(g).length ? 'bg-gray-100 text-gray-700' : 'bg-gray-50 text-gray-300')}">${esc(g)}</button>`).join('');
-        const list = itemsOf(genres[co.genre]).map(x => `<button type="button" onclick="coAdd('${co.tab}',${x.id})" class="w-full flex items-center gap-2 text-left p-3 border rounded-xl bg-white cursor-pointer"><span class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold shrink-0">＋</span><span class="flex-1 min-w-0 text-xs font-bold break-words">${esc(x.name)}</span><span class="text-xs text-emerald-700 font-bold shrink-0">${yen(x.price)}</span></button>`).join('') || '<p class="text-xs text-gray-400 p-1">このジャンルには項目がありません。</p>';
+        const list = itemsOf(genres[co.genre]).map(x => `<button type="button" onclick="coAdd(${jsq(co.tab)},${Number(x.id) || 0})" class="w-full flex items-center gap-2 text-left p-3 border rounded-xl bg-white cursor-pointer"><span class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold shrink-0">＋</span><span class="flex-1 min-w-0 text-xs font-bold break-words">${esc(x.name)}</span><span class="text-xs text-emerald-700 font-bold shrink-0">${yen(x.price)}</span></button>`).join('') || '<p class="text-xs text-gray-400 p-1">このジャンルには項目がありません。</p>';
         mid = `<div class="flex flex-wrap gap-1.5 p-3 pb-1">${chips}</div><div class="p-3 space-y-1.5">${list}</div>`;
       }
       root.innerHTML = `<div class="flex items-start justify-between gap-2 p-3 border-b bg-gray-50" style="padding-top:max(12px,env(safe-area-inset-top))">${head}<button type="button" onclick="coClose()" class="shrink-0 px-3 py-2 bg-gray-200 text-gray-700 font-bold rounded-xl text-xs cursor-pointer">閉じる</button></div>
@@ -5055,14 +5195,18 @@ function showTab(tabName) {
       if (!name || !co.date || !co.cart.length) { notify('お名前・日付と、メニューか商品を1つ以上入れてください。'); return; }
       const rec = { id: co.visitId || Date.now(), date: co.date, name, phone: (co.phone || '').trim(), items: co.cart.map(x => ({ n: x.n, p: x.p, q: x.q })), total: cartTotal(co.cart), resId: co.resId };
       const i = state.visits.findIndex(v => v.id === rec.id);
+      const oldYear = i >= 0 ? visitYearOf(state.visits[i]) : null;
       if (i >= 0) state.visits[i] = rec; else state.visits.push(rec);
-      cloud.set('rhp_visits_nocoup', JSON.stringify(state.visits));
+      saveVisitYears([oldYear, visitYearOf(rec)].filter(Boolean));
       coClose(); renderAcct(); renderAdminCalendar();
       showToast('保存完了', name + '様の会計を保存しました！');
     }
     async function delVisit(id) {
       if (!(await askDialog({ title: 'この来店記録を削除しますか？', ok: '削除する' }))) return;
-      state.visits = state.visits.filter(v => v.id !== id); cloud.set('rhp_visits_nocoup', JSON.stringify(state.visits)); renderVisits(); renderAdminCalendar();
+      const delRec = state.visits.find(v => v.id === id);
+      state.visits = state.visits.filter(v => v.id !== id);
+      if (delRec) saveVisitYears([visitYearOf(delRec)]);
+      renderVisits(); renderAdminCalendar();
     }
     function renderVisits() {
       const el = document.getElementById('vs-list'); if (!el) return;
@@ -5070,7 +5214,7 @@ function showTab(tabName) {
       state.visits.forEach(v => { if (!q || nameHit(q, v.name, kanaFor(v.name, v.phone))) (g[v.name + '|' + (v.phone || '')] = g[v.name + '|' + (v.phone || '')] || []).push(v); });
       const rows = Object.values(g).map(a => a.sort((x, y) => y.date.localeCompare(x.date))).sort((x, y) => y[0].date.localeCompare(x[0].date));
       const shownRows = q ? rows : rows.slice(0, 10);
-      el.innerHTML = shownRows.map(a => `<div class="p-3 border rounded-xl bg-gray-50 text-xs"><div class="font-bold text-gray-800">${esc(a[0].name)} 様 <span class="font-normal text-gray-500">${esc(a[0].phone || '')}</span></div><div class="text-amber-700 font-bold">来店${a.length}回 ／ 累計 ${yen(a.reduce((t, v) => t + v.total, 0))}</div>` + a.map(v => `<div class="flex items-start gap-2 mt-2 text-gray-600"><span class="min-w-0 flex-1 break-words">${esc(v.date)} ${yen(v.total)}<br>${v.items.map(x => esc(x.n) + (x.q > 1 ? '×' + x.q : '')).join('、')}</span><button type="button" onclick="delVisit(${v.id})" class="shrink-0 whitespace-nowrap px-3 py-1.5 bg-red-100 text-red-600 font-bold rounded-lg cursor-pointer">削除</button></div>`).join('') + '</div>').join('') || '<p class="text-xs text-gray-400">来店記録はありません。</p>';
+      el.innerHTML = shownRows.map(a => `<div class="p-3 border rounded-xl bg-gray-50 text-xs"><div class="font-bold text-gray-800">${esc(a[0].name)} 様 <span class="font-normal text-gray-500">${esc(a[0].phone || '')}</span></div><div class="text-amber-700 font-bold">来店${a.length}回 ／ 累計 ${yen(a.reduce((t, v) => t + v.total, 0))}</div>` + a.map(v => `<div class="flex items-start gap-2 mt-2 text-gray-600"><span class="min-w-0 flex-1 break-words">${esc(v.date)} ${yen(v.total)}<br>${v.items.map(x => esc(x.n) + (x.q > 1 ? '×' + x.q : '')).join('、')}</span><button type="button" onclick="delVisit(${Number(v.id) || 0})" class="shrink-0 whitespace-nowrap px-3 py-1.5 bg-red-100 text-red-600 font-bold rounded-lg cursor-pointer">削除</button></div>`).join('') + '</div>').join('') || '<p class="text-xs text-gray-400">来店記録はありません。</p>';
       if (!q && rows.length > shownRows.length) el.insertAdjacentHTML('beforeend', '<p class="text-xs text-gray-500">直近に来店した10人を表示中です（ほか ' + (rows.length - shownRows.length) + '人）。お名前で検索すると、全員から探せます。</p>');
     }
 
@@ -5175,6 +5319,59 @@ remindAutoRunning = false;
 // バックアップ復元
 const BK_LABEL = { admin: 'お客様データ・会計・カルテ', appdata: '設定', reservations: '予約', slots: '予約枠', refs: '予約コード', bmemo: '消し込みメモ', hpres: 'ホットペッパー予約', newlog: '新着', cpages: 'お客様ページ', waitlist: 'キャンセル待ち', overtime: '時間外予約の申請', kphotos: '写真'};
 let restorePayload = null;
+// 保存データの容量メーター（1ドキュメント上限1MBに対する割合）
+const CAP_LIMIT_BYTES = 1048576;
+function capBytes(str) { return new TextEncoder().encode(String(str == null ? '' : str)).length; }
+function capLevel(bytes) { const kb = bytes / 1024; return kb < 500 ? { label: '安心', color: '#059669' } : (kb <= 800 ? { label: '注意', color: '#d97706' } : { label: '対応が必要', color: '#dc2626' }); }
+function capRowHtml(label, countLabel, raw) {
+const bytes = capBytes(raw);
+const kb = bytes / 1024;
+const pct = Math.min(100, bytes / CAP_LIMIT_BYTES * 100);
+const lv = capLevel(bytes);
+return '<div><div class="flex items-baseline justify-between text-xs mb-1"><span class="font-bold text-gray-800">' + label + ' <span class="font-normal text-gray-500">' + countLabel + '</span></span><span class="font-bold" style="color:' + lv.color + '">' + kb.toFixed(1) + ' KB（' + pct.toFixed(1) + '%）・' + lv.label + '</span></div>'
++ '<div class="w-full h-2.5 rounded-full bg-gray-200 overflow-hidden"><div class="h-full rounded-full" style="width:' + pct.toFixed(2) + '%;background:' + lv.color + '"></div></div></div>';
+}
+function capItems() {
+const rawOf = (key, arr) => { const c = (typeof cloud !== 'undefined' && cloud.cache) ? cloud.cache[key] : null; return typeof c === 'string' ? c : JSON.stringify(arr || []); };
+// 来店履歴は年分割済みなので、一番大きい年で判定し、年ごとの内訳を添える
+const vGroups = groupVisitsByYear(state.visits || []);
+const vYears = Object.keys(vGroups).sort();
+const vPerYear = vYears.map(y => { const raw = rawOf(visitYearKey(y), vGroups[y]); return { y, n: vGroups[y].length, raw, kb: capBytes(raw) / 1024 }; });
+const vMax = vPerYear.reduce((a, b) => (!a || b.kb > a.kb ? b : a), null);
+const vDetail = vPerYear.length ? '内訳：' + vPerYear.map(x => x.y + '年 ' + x.n + '件・' + x.kb.toFixed(1) + 'KB').join('／') : '';
+const visitItem = visitsSplitReady
+? { label: '来店履歴（会計）', warnLabel: '来店履歴（最大の年）', countLabel: '全' + (state.visits || []).length + '件' + (vMax ? '・最大は' + vMax.y + '年' : ''), raw: vMax ? vMax.raw : '[]', detail: vDetail }
+: { label: '来店履歴（会計）', warnLabel: '来店履歴', countLabel: (state.visits || []).length + '件（年分割前）', raw: rawOf('rhp_visits_nocoup', state.visits), detail: '' };
+return [
+{ label: 'カルテ', countLabel: (state.kartes || []).length + '人', raw: rawOf('rhp_kartes_nocoup', state.kartes) },
+visitItem,
+{ label: '商品', countLabel: (state.products || []).length + '件', raw: rawOf('rhp_products_nocoup', state.products) }
+].map(it => { const bytes = capBytes(it.raw); return { ...it, bytes, kb: bytes / 1024 }; });
+}
+function capWarningText(it) {
+const nm = it.warnLabel || it.label;
+if (it.kb > 800) return '🚨 ' + nm + 'が' + it.kb.toFixed(1) + 'KBです。上限1MBが目前です。保存できなくなる前に、すぐ対策の相談をしてください。';
+if (it.kb >= 500) return '⚠️ ' + nm + 'が' + it.kb.toFixed(1) + 'KBです。上限1MBに近づいています。対策の相談をしてください。';
+return '';
+}
+let capToastShown = false;
+function maybeCapacityToast(items) {
+if (capToastShown) return;
+if (!(typeof cloud !== 'undefined' && cloud.isAdmin && cloud.isAdmin())) return;
+const hot = items.filter(it => it.kb > 800);
+if (!hot.length) return;
+capToastShown = true;
+showToast('保存データの容量に注意', hot.map(capWarningText).join('\n') + '\nデータタブの「保存データの容量」で確認できます。');
+}
+function renderCapacityMeter() {
+const el = document.getElementById('cap-meter');
+if (!el) return;
+const items = capItems();
+const warns = items.map(capWarningText).filter(Boolean);
+el.innerHTML = items.map(it => capRowHtml(it.label, it.countLabel, it.raw) + (it.detail ? '<p class="text-[11px] text-gray-500 -mt-1">' + esc(it.detail) + '</p>' : '')).join('')
++ (warns.length ? '<div class="p-3 rounded-xl text-xs font-bold ' + (items.some(it => it.kb > 800) ? 'bg-red-50 border border-red-300 text-red-700' : 'bg-amber-50 border border-amber-300 text-amber-800') + '">' + warns.map(w => '<p>' + esc(w) + '</p>').join('') + '</div>' : '');
+maybeCapacityToast(items);
+}
 function renderBackupLast() {
 const el = document.getElementById('bk-last');
 if (!el) return;
@@ -5958,10 +6155,19 @@ showToast('✅ 承認しました', item.date + ' ' + start + '〜 ' + item.name
     const col = n => collection(db, n);
     const cloud = window.cloud;
     const adminKeys = ['rhp_kartes_nocoup', 'rhp_products_nocoup', 'rhp_visits_nocoup', 'rhp_prodgenres_nocoup', 'rhp_custlinks_nocoup', 'rhp_linkgiven_nocoup'];
+    // 来店履歴の年キー・索引も admin コレクション（お客様画面からは読めない）
+    const isAdminKey = key => adminKeys.includes(key) || /^rhp_visits(_\d{4}|_index)?_nocoup$/.test(key);
     cloud.photoAdd = (id, o) => setDoc(doc(col('kphotos'), id), o);
     cloud.photoList = async kk => { const snap = await getDocs(query(col('kphotos'), where('kk', '==', kk))); const out = []; snap.forEach(d => out.push({ id: d.id, ...d.data() })); return out.sort((a, b) => b.createdAt - a.createdAt); };
     cloud.photoDel = id => deleteDoc(doc(col('kphotos'), id));
-    cloud.save = (key, val) => setDoc(doc(col(adminKeys.includes(key) ? 'admin' : 'appdata'), key), { value: val, updatedAt: Date.now() });
+    cloud.save = (key, val) => setDoc(doc(col(isAdminKey(key) ? 'admin' : 'appdata'), key), { value: val, updatedAt: Date.now() });
+    // adminコレクションへの一括書き込み（来店履歴の年分割移行用。全部成功か全部なし）
+    cloud.saveBatchAdmin = async (entries, deleteKeys) => {
+      const b = writeBatch(db);
+      Object.entries(entries || {}).forEach(([k, v]) => b.set(doc(col('admin'), k), { value: v, updatedAt: Date.now() }));
+      (deleteKeys || []).forEach(k => b.delete(doc(col('admin'), k)));
+      await b.commit();
+    };
 
     cloud.backupAll = async (withPhotos, onStep) => {
       const names = ['admin', 'appdata', 'reservations', 'slots', 'refs', 'bmemo', 'hpres', 'newlog', 'cpages'];
@@ -6023,6 +6229,8 @@ showToast('✅ 承認しました', item.date + ' ' + start + '〜 ' + item.name
         : { slots: {}, refs: {}, conflicts: 0 };
       const targets = {};
       present.forEach(n => { targets[n] = data[n]; });
+      // 旧形式バックアップの来店履歴は、年ごとに分けて入れる（旧キーは控えとして残す）
+      if (targets.admin && typeof window.__splitVisitsInAdminDocs === 'function') targets.admin = window.__splitVisitsInAdminDocs({ ...targets.admin });
       if (!targets.slots) targets.slots = rebuilt.slots;
       if (!targets.refs) targets.refs = rebuilt.refs;
       const order = ORDER.filter(n => targets[n]);
@@ -6176,7 +6384,8 @@ showToast('✅ 承認しました', item.date + ' ' + start + '〜 ' + item.name
       cloud.setWaitlist([]);
       cloud.setOvertime([]);
       delete cloud.cache['rhp_kartes_nocoup'];
-      delete cloud.cache['rhp_products_nocoup']; delete cloud.cache['rhp_visits_nocoup']; delete cloud.cache['rhp_prodgenres_nocoup'];
+      delete cloud.cache['rhp_products_nocoup']; delete cloud.cache['rhp_prodgenres_nocoup'];
+      Object.keys(cloud.cache).forEach(k => { if (/^rhp_visits(_\d{4}|_index)?_nocoup$/.test(k)) delete cloud.cache[k]; });
       window.refreshApp();
     };
 
