@@ -955,7 +955,7 @@
             <p>・申請しただけではご予約は確定しません。お店が承認し、ご連絡した時点で確定します。</p>
             <p>・その日の予約状況により、お受けできない場合があります。</p>
             <p>・開始時刻は、ご希望の時刻以降でお店が調整してご連絡します。</p>
-            <p>・開始時刻には上限があり、メニューにより異なります（終了は22:30までです）。</p>
+            <p>・開始時刻には上限があり、曜日とメニューにより異なります。</p>
             <p>・メニュー料金とは別に時間外料金がかかります（合計は上の表示どおりです）。</p>
             <p>・受付は希望日の前日までです。承認のご連絡が届くまでは、ご来店の予定を確定しないでください。</p>
           </div>
@@ -1361,7 +1361,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-i）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-k）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2157,8 +2157,8 @@ function showTab(tabName) {
           + '<b class="set-name">' + esc(m.name) + '</b>'
           + (m.desc ? '<em class="set-desc">' + esc(m.desc) + '</em>' : '')
           + '<div class="set-meta"><span class="set-time">所要時間 約 ' + (Number(m.time) || 0) + ' 分</span><div class="set-pricebox">' + setPriceHtml(m) + '</div></div>'
-          + '<div class="set-btns"><button type="button" class="set-btn-main" onclick="selectSetMenu(' + (Number(m.id) || 0) + ',\'only\')">このメニューで予約</button>'
-          + '<button type="button" class="set-btn-sub' + (on ? ' added' : '') + '" onclick="selectSetMenu(' + (Number(m.id) || 0) + ',\'' + (on ? 'remove' : 'add') + '\')">' + (on ? '選択を解除する' : 'メニューを追加して予約') + '</button></div></div>';
+          + '<div class="set-btns"><button type="button" class="set-btn-main" onclick="selectSetMenu(' + (Number(m.id) || 0) + ',\'only\')">このメニューで日時を選ぶ</button>'
+          + '<button type="button" class="set-btn-sub' + (on ? ' added' : '') + '" onclick="selectSetMenu(' + (Number(m.id) || 0) + ',\'' + (on ? 'remove' : 'add') + '\')">' + (on ? 'このメニューを外す' : '他のメニューと組み合わせる') + '</button></div></div>';
       }).join('') + '</div>';
       c.querySelectorAll('b, em').forEach(phraseWrap);
       applyMenuView();
@@ -2167,7 +2167,7 @@ function showTab(tabName) {
       state.selectedMenuIds = applySetSelection(state.selectedMenuIds, id, mode);
       renderMenuList();
       if (mode === 'only') openCalendarModal();
-      else if (mode === 'remove') showToast('解除しました', '選択から外しました。');
+      else if (mode === 'remove') showToast('外しました', '選択から外しました。');
       else showToast('追加しました', '下の「日付・時間を選ぶ」から進めます。');
     }
 
@@ -2291,7 +2291,7 @@ function showTab(tabName) {
       const sl = document.getElementById('selected-list');
       if (sl) sl.innerHTML = selected.map(m =>
         '<div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-amber-200 bg-amber-50 text-xs"><span class="font-bold text-gray-800">' + esc(m.name) + '</span>'
-        + '<button type="button" onclick="removeSelectedMenu(' + (Number(m.id) || 0) + ')" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-red-200 text-red-600 font-bold cursor-pointer">解除</button></div>').join('');
+        + '<button type="button" onclick="removeSelectedMenu(' + (Number(m.id) || 0) + ')" class="shrink-0 px-3 py-1.5 rounded-lg bg-white border border-red-200 text-red-600 font-bold cursor-pointer">外す</button></div>').join('');
       document.getElementById('total-time').innerText = totalTime;
       document.getElementById('total-price').innerText = totalPrice.toLocaleString();
 
@@ -5834,7 +5834,43 @@ return feeOver;
 }
 function overtimeTomorrowYmd() { return addDaysYmd(ymd(new Date()), 1); }
 function overtimeDateOk(dateStr) { return !!dateStr && dateStr >= overtimeTomorrowYmd(); }
-function overtimeLatestStartMin(dur) { return Math.floor((1350 - (Number(dur) || 0)) / 30) * 30; }
+// 開始上限: 火〜木は90分以下20:30／91〜180分19:30／180分超18:30、金は+60分、土日は-60分
+function overtimeLatestStartMin(dur, dateStr) {
+const d = Number(dur) || 0;
+let latest = d <= 90 ? 1230 : d <= 180 ? 1170 : 1110;
+const dow = dateStr ? new Date(dateStr + 'T00:00:00').getDay() : NaN;
+if (dow === 5) latest += 60;
+else if (dow === 0 || dow === 6) latest -= 60;
+return latest;
+}
+// 選べる「何時以降」の範囲。下限はその日・そのメニューの通常最終受付（延長が効く日は延長後）の次の30分
+function overtimeRangeFor(dateStr, menu) {
+if (!dateStr || !menu) return null;
+const dur = effectiveMenuDur(menu);
+const latest = overtimeLatestStartMin(dur, dateStr);
+let normalLast = baseLimitFor(dateStr, dur, menu.category || '');
+if (normalLast == null) {
+// 個別営業時間など最終受付ルールを使わない日は、その日の最後の開始枠を通常の上限とみなす
+const times = dayTimes(dateStr);
+normalLast = times.length ? slotMin(times[times.length - 1]) : closeMin(dateStr) - dur;
+} else {
+if (menu.last && /^\d{2}:\d{2}$/.test(menu.last)) {
+const ca = caMin(dateStr);
+const off = ca != null ? ca - 1200 : weeklyOn() ? weekProfile(dateStr).off : 0;
+normalLast = Math.max(normalLast, slotMin(menu.last) + off);
+}
+const ext = extFor(dateStr);
+if (ext && extMatch(ext, dur, menu.category || '') && !extOneClosed(dateStr, normalLast, ext)) {
+const mins = Number(ext.mins) || 0;
+if (mins !== 0) {
+normalLast += mins;
+if (mins > 0 && ext.fixed && /^\d{2}:\d{2}$/.test(ext.fixed)) normalLast = Math.max(normalLast, slotMin(ext.fixed));
+}
+}
+}
+const earliest = Math.floor(normalLast / 30) * 30 + 30;
+return { earliest, latest, dur };
+}
 function overtimeMaxYmd() { const t = new Date(); return ymd(new Date(t.getFullYear(), t.getMonth() + 1, t.getDate())); }
 function overtimeDateSelectable(dateStr) { return overtimeDateOk(dateStr) && dateStr <= overtimeMaxYmd() && !isClosedDay(dateStr); }
 let otCalMonth = null;
@@ -5887,6 +5923,7 @@ function selectOvertimeDate(dateStr) {
 if (!overtimeDateSelectable(dateStr)) return;
 otSelectedDate = dateStr;
 renderOvertimeCalendar();
+updateOvertimePrice();
 }
 function moveOvertimeMonth(n) {
 const today = new Date();
@@ -5901,14 +5938,24 @@ renderOvertimeCalendar();
 function renderOvertimeAfterOptions() {
 const afterEl = document.getElementById('ot-after');
 if (!afterEl) return;
+if (!otSelectedDate) {
+afterEl.innerHTML = '<option value="" disabled selected>希望日を選んでください</option>';
+afterEl.value = '';
+return;
+}
 const menu = overtimeSelectedMenu();
-const dur = menu ? effectiveMenuDur(menu) : 90;
-const latest = overtimeLatestStartMin(dur);
-const start = Math.min(960, latest);
-const cur = /^\d{2}:\d{2}$/.test(afterEl.value || '') ? slotMin(afterEl.value) : 1140;
-const selected = Math.max(start, Math.min(cur, latest));
+const range = menu ? overtimeRangeFor(otSelectedDate, menu) : null;
+if (!range || range.earliest > range.latest) {
+afterEl.innerHTML = '<option value="" disabled selected>この日・このメニューは時間外申請できません</option>';
+afterEl.value = '';
+return;
+}
+const cur = /^\d{2}:\d{2}$/.test(afterEl.value || '') ? slotMin(afterEl.value) : range.earliest;
+let selected = Math.max(range.earliest, Math.min(cur, range.latest));
+selected = range.earliest + Math.round((selected - range.earliest) / 30) * 30;
+if (selected > range.latest) selected = range.latest;
 let opts = '';
-for (let m = start; m <= latest; m += 30) opts += '<option value="' + toHHMM(m) + '"' + (m === selected ? ' selected' : '') + '>' + toHHMM(m) + '以降</option>';
+for (let m = range.earliest; m <= range.latest; m += 30) opts += '<option value="' + toHHMM(m) + '"' + (m === selected ? ' selected' : '') + '>' + toHHMM(m) + '以降</option>';
 afterEl.innerHTML = opts;
 afterEl.value = toHHMM(selected);
 }
@@ -5944,7 +5991,11 @@ const dur = effectiveMenuDur(menu);
 const fee = overtimeFeeFor(dur);
 const price = Number(menu.price) || 0;
 renderOvertimeAfterOptions();
-note.textContent = 'メニュー料金 ¥' + price.toLocaleString() + ' ＋ 時間外料金 ¥' + fee.toLocaleString() + ' ＝ 合計 ¥' + (price + fee).toLocaleString() + '（約' + dur + '分）／このメニューの開始は' + toHHMM(overtimeLatestStartMin(dur)) + 'までです';
+const range = otSelectedDate ? overtimeRangeFor(otSelectedDate, menu) : null;
+const tail = !otSelectedDate ? '／希望日を選ぶと、選べる時刻が表示されます'
+: (!range || range.earliest > range.latest) ? '／この日・このメニューは時間外申請できません'
+: '／このメニューの開始は' + toHHMM(range.latest) + 'までです';
+note.textContent = 'メニュー料金 ¥' + price.toLocaleString() + ' ＋ 時間外料金 ¥' + fee.toLocaleString() + ' ＝ 合計 ¥' + (price + fee).toLocaleString() + '（約' + dur + '分）' + tail;
 }
 async function submitOvertime(e) {
 e.preventDefault();
@@ -5962,9 +6013,11 @@ if (!name || !phone) return fail('お名前とお電話番号を入れてくだ�
 if (!email.includes('@')) return fail('メールアドレスをご確認ください。');
 if (!overtimeDateOk(date)) return fail('希望日をカレンダーから選んでください（明日以降・前日まで受付です）。');
 if (isClosedDay(date)) return fail('その日は定休日のため選べません。別の日を選んでください。');
-if (!/^\d{2}:\d{2}$/.test(after || '')) return fail('何時以降か選んでください。');
 if (!menu) return fail('希望メニューを選んでください。');
-if (slotMin(after) > overtimeLatestStartMin(effectiveMenuDur(menu))) return fail('このメニューの開始は' + toHHMM(overtimeLatestStartMin(effectiveMenuDur(menu))) + 'までです。時刻を選び直してください。');
+const range = overtimeRangeFor(date, menu);
+if (!range || range.earliest > range.latest) return fail('この日・このメニューは時間外申請できません。希望日かメニューを変えてください。');
+if (!/^\d{2}:\d{2}$/.test(after || '')) return fail('何時以降か選んでください。');
+if (slotMin(after) % 30 !== 0 || slotMin(after) < range.earliest || slotMin(after) > range.latest) return fail('何時以降は' + toHHMM(range.earliest) + '〜' + toHHMM(range.latest) + 'の間で選んでください。');
 if (!document.getElementById('ot-agree')?.checked) return fail('注意事項をご確認のうえ、チェックを入れてください。');
 if (!cloud.overtimeAdd) return fail('申請の準備ができていません。少し待ってからもう一度お試しください。');
 const dur = effectiveMenuDur(menu);
@@ -6111,8 +6164,8 @@ const input = el.querySelector('.ot-start[data-id="' + id + '"]');
 const start = input ? input.value : '';
 if (!/^\d{2}:\d{2}$/.test(start || '')) { notify('開始時刻を入れてください。'); return; }
 const dur = Math.max(30, Number(item.menuTime) || 90);
-const latestStart = overtimeLatestStartMin(dur);
-const overWarn = slotMin(start) > latestStart ? '\n\n⚠️ 開始時刻が上限（' + toHHMM(latestStart) + '開始・22:30終了）を超えています。終了は' + toHHMM(slotMin(start) + dur) + 'になります。このまま承認しますか？' : '';
+const latestStart = overtimeLatestStartMin(dur, item.date);
+const overWarn = slotMin(start) > latestStart ? '\n\n⚠️ 開始時刻が上限（' + toHHMM(latestStart) + '開始）を超えています。終了は' + toHHMM(slotMin(start) + dur) + 'になります。このまま承認しますか？' : '';
 if (!(await askDialog({ title: '承認して予約登録しますか？', message: item.name + ' 様／' + item.date + ' ' + start + '開始／' + item.menuName + '（時間外）／合計 ¥' + (Number(item.totalPrice) || 0).toLocaleString() + overWarn, ok: '承認する' }))) return;
 if (!isSlotFree(item.date, start, dur)) { notify('その時間帯には、すでに予約か消し込みが入っています。開始時刻を変えてください。'); return; }
 const keys = coveredTimes(start, dur).map(x => slotKey(item.date, x));
