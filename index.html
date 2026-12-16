@@ -917,7 +917,7 @@
           <span class="w-6 h-6 rounded-full bg-violet-600 text-white text-xs flex items-center justify-center font-bold">外</span>
           時間外予約の申請
         </h3>
-        <p class="text-xs text-gray-500 mb-4">通常の最終受付より後の時間に入りたい方のための申請です。お店が承認した場合のみご予約が確定します。受付は前日までです。時間外料金は所要時間により、90分以下 +¥1,100／180分以下 +¥2,200／それ以上 +¥3,300 が目安です（正確な合計はメニュー選択時に表示します）。</p>
+        <p class="text-xs text-gray-500 mb-4">通常より遅い時間に入りたい方のための申請です。お店が承認した場合のみご予約が確定します。受付は前日までです。時間外料金は所要時間により、90分以下 +¥1,100／180分以下 +¥2,200／それ以上 +¥3,300 が目安です（正確な合計はメニュー選択時に表示します）。</p>
         <form id="overtime-form" onsubmit="submitOvertime(event)" class="space-y-4">
           <div>
             <label class="block text-xs font-bold text-gray-700 mb-1">お名前（フルネーム）</label>
@@ -1361,7 +1361,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-k）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-l）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -5843,33 +5843,21 @@ if (dow === 5) latest += 60;
 else if (dow === 0 || dow === 6) latest -= 60;
 return latest;
 }
-// 選べる「何時以降」の範囲。下限はその日・そのメニューの通常最終受付（延長が効く日は延長後）の次の30分
+// 開始下限: 火〜木は90分以下19:30／91〜180分19:00／180分超17:00、金は+60分、土日は-60分
+function overtimeEarliestStartMin(dur, dateStr) {
+const d = Number(dur) || 0;
+let earliest = d <= 90 ? 1170 : d <= 180 ? 1140 : 1020;
+const dow = dateStr ? new Date(dateStr + 'T00:00:00').getDay() : NaN;
+if (dow === 5) earliest += 60;
+else if (dow === 0 || dow === 6) earliest -= 60;
+return earliest;
+}
+// 選べる「何時以降」の範囲は固定枠。最終受付プログラム（延長設定・個別営業時間・メニュー個別最終受付）では動かさない。
+// 実際の開始時刻は、その日の最後の予約の前後で枠内に入る所に、承認時に店側が調整する
 function overtimeRangeFor(dateStr, menu) {
 if (!dateStr || !menu) return null;
 const dur = effectiveMenuDur(menu);
-const latest = overtimeLatestStartMin(dur, dateStr);
-let normalLast = baseLimitFor(dateStr, dur, menu.category || '');
-if (normalLast == null) {
-// 個別営業時間など最終受付ルールを使わない日は、その日の最後の開始枠を通常の上限とみなす
-const times = dayTimes(dateStr);
-normalLast = times.length ? slotMin(times[times.length - 1]) : closeMin(dateStr) - dur;
-} else {
-if (menu.last && /^\d{2}:\d{2}$/.test(menu.last)) {
-const ca = caMin(dateStr);
-const off = ca != null ? ca - 1200 : weeklyOn() ? weekProfile(dateStr).off : 0;
-normalLast = Math.max(normalLast, slotMin(menu.last) + off);
-}
-const ext = extFor(dateStr);
-if (ext && extMatch(ext, dur, menu.category || '') && !extOneClosed(dateStr, normalLast, ext)) {
-const mins = Number(ext.mins) || 0;
-if (mins !== 0) {
-normalLast += mins;
-if (mins > 0 && ext.fixed && /^\d{2}:\d{2}$/.test(ext.fixed)) normalLast = Math.max(normalLast, slotMin(ext.fixed));
-}
-}
-}
-const earliest = Math.floor(normalLast / 30) * 30 + 30;
-return { earliest, latest, dur };
+return { earliest: overtimeEarliestStartMin(dur, dateStr), latest: overtimeLatestStartMin(dur, dateStr), dur };
 }
 function overtimeMaxYmd() { const t = new Date(); return ymd(new Date(t.getFullYear(), t.getMonth() + 1, t.getDate())); }
 function overtimeDateSelectable(dateStr) { return overtimeDateOk(dateStr) && dateStr <= overtimeMaxYmd() && !isClosedDay(dateStr); }
