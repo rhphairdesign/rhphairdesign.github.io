@@ -849,7 +849,13 @@
           キャンセル待ち登録
         </h3>
         <p class="text-xs text-gray-500 mb-4">ご希望の日に空きが出たら、お店からご連絡します。キャンセル待ちはご予約の確定ではありません。空きの長さとメニューの時間が合う場合にご案内します。</p>
-        <form id="waitlist-form" onsubmit="submitWaitlist(event)" class="space-y-4">
+        <div id="wl-done" class="hidden mb-4 p-4 bg-emerald-50 border-2 border-emerald-400 rounded-2xl text-sm text-gray-800 space-y-2">
+          <p class="font-bold text-emerald-800 text-base">✅ キャンセル待ちに登録しました</p>
+          <p id="wl-done-detail" class="font-bold"></p>
+          <p class="text-xs text-gray-600">まだご予約は確定していません。空きが出たらお店からご連絡します。ご連絡が届くまでは、ご来店の予定を確定しないでください。</p>
+          <button type="button" onclick="resetWaitlistForm()" class="w-full py-2.5 bg-white border border-emerald-400 text-emerald-800 font-bold rounded-xl text-xs cursor-pointer">別の登録をする</button>
+        </div>
+        <form id="waitlist-form" novalidate onsubmit="submitWaitlist(event)" class="space-y-4">
           <div>
             <label class="block text-xs font-bold text-gray-700 mb-1">お名前（フルネーム）</label>
             <input type="text" id="wl-name" required placeholder="山田 太郎" class="w-full p-3 border rounded-xl text-sm bg-gray-50">
@@ -1373,7 +1379,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-w）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-x）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -5811,8 +5817,22 @@ return '<button type="button" data-id="' + esc(m.id) + '" onclick="selectWaitMen
 updateWaitDates();
 paintWaitChips();
 }
+let wlSubmitting = false;
+function resetWaitlistForm() {
+const done = document.getElementById('wl-done');
+const form = document.getElementById('waitlist-form');
+if (done) done.classList.add('hidden');
+if (form) { form.classList.remove('hidden'); form.reset(); }
+try { localStorage.removeItem('rhp_wl_last_submit'); } catch (err) {}
+resetWaitChoices();
+renderWaitMenuOptions();
+applySavedCustomer(true);
+const st = document.getElementById('wl-status');
+if (st) st.textContent = '';
+}
 async function submitWaitlist(e) {
 e.preventDefault();
+if (wlSubmitting) return;
 const st = document.getElementById('wl-status');
 const btn = document.getElementById('wl-submit');
 const name = document.getElementById('wl-name').value.trim();
@@ -5832,22 +5852,34 @@ if (to < ymd(new Date())) return fail('希望日が過去になっています�
 if (daysUntilDate(to, from) > 120) return fail('希望期間は120日以内でお願いします。');
 if (!menu) return fail('希望メニューを選んでください。');
 if (!cloud.waitAdd) return fail('登録の準備ができていません。少し待ってからもう一度お試しください。');
+const dupKey = phone.replace(/[^0-9]/g, '') + '|' + from + '|' + to + '|' + menu.id;
+try {
+const last = JSON.parse(localStorage.getItem('rhp_wl_last_submit') || 'null');
+if (last && last.key === dupKey && Date.now() - last.at < 10 * 60 * 1000) return fail('同じ内容の登録は、すでに受け付けています。続けて押す必要はありません。空きが出たらお店からご連絡します。');
+} catch (err) {}
 const id = 'wl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const data = { name, phone, email, from, to, band, lead, menuName: menu.name, menuTime: effectiveMenuDur(menu), note, createdAt: Date.now(), notifiedAt: null};
-if (btn) btn.disabled = true;
+wlSubmitting = true;
+if (btn) { btn.disabled = true; btn.textContent = '登録中…'; }
 try {
 await cloud.waitAdd(id, data);
+try { fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'waitlistApplied', id, name, phone, email, from, to, band, menuName: menu.name, menuTime: data.menuTime, note }) }).catch(() => {}); } catch (err) {}
+try { localStorage.setItem('rhp_wl_last_submit', JSON.stringify({ key: dupKey, at: Date.now() })); } catch (err) {}
 saveCustomerInfo(name, phone, email);
-document.getElementById('waitlist-form').reset();
-resetWaitChoices();
-renderWaitMenuOptions();
-applySavedCustomer(true);
-if (st) { st.textContent = '✅ キャンセル待ちに登録しました。空きが出たらお店からご連絡します。'; st.className = 'text-xs font-bold text-emerald-700';}
+const fmtD = ds => { const dt = new Date(ds + 'T00:00:00'); return (dt.getMonth() + 1) + '月' + dt.getDate() + '日（' + '日月火水木金土'[dt.getDay()] + '）'; };
+const done = document.getElementById('wl-done');
+const doneDetail = document.getElementById('wl-done-detail');
+const form = document.getElementById('waitlist-form');
+if (doneDetail) doneDetail.textContent = '希望: ' + fmtD(from) + (to !== from ? '〜' + fmtD(to) : '') + '／' + (WAIT_BAND[band] || '指定なし') + '／' + menu.name;
+if (done) done.classList.remove('hidden');
+if (form) form.classList.add('hidden');
+if (done) done.scrollIntoView({ behavior: 'smooth', block: 'center' });
 } catch (err) {
 console.error(err);
 fail('登録できませんでした。お店側の設定（保存先の許可）が必要な可能性があります。お手数ですが、お電話か公式LINEでご連絡ください。（' + errText(err) + '）');
 } finally {
-if (btn) btn.disabled = false;
+wlSubmitting = false;
+if (btn) { btn.disabled = false; btn.textContent = 'キャンセル待ちに登録する'; }
 }
 }
 // 空き連続枠（純粋関数）: occupiedStarts は30分枠の開始分
@@ -5926,24 +5958,31 @@ const candBtns = (item, cand, label) => {
 const text = waitNotifyText(item, cand);
 const key = item.id + '|' + cand.date + '|' + cand.start;
 window.__waitCand = window.__waitCand || {};
-window.__waitCand[key] = { itemId: item.id, text};
+window.__waitCand[key] = { itemId: item.id, text, cand };
 const mail = item.email? '<a href="mailto:' + esc(item.email) + '?subject=' + encodeURIComponent('キャンセル待ちの空きのご案内') + '&body=' + encodeURIComponent(text) + '" class="px-2.5 py-1.5 bg-slate-900 text-white font-bold rounded-lg text-[11px]">✉ メールアプリで開く</a>': '';
 return '<div class="flex items-center gap-2 flex-wrap p-2 bg-white border rounded-xl">' +
 '<span class="font-bold text-gray-800">' + label + ' ' + esc(cand.date) + ' ' + toHHMM(cand.start) + '〜' + toHHMM(cand.end) + '</span>' +
-'<span class="text-gray-500">空き ' + toHHMM(cand.runStart) + '〜' + toHHMM(cand.runEnd) + '／余り' + cand.leftover + '分</span>' + mail +
+'<span class="text-gray-500">空き ' + toHHMM(cand.runStart) + '〜' + toHHMM(cand.runEnd) + '／余り' + cand.leftover + '分</span>' +
+(item.email? '<button type="button" class="wl-act px-3 py-1.5 bg-amber-500 text-slate-900 font-bold rounded-lg text-[11px] cursor-pointer" data-act="sendmail" data-id="' + esc(item.id) + '" data-key="' + esc(key) + '">✉ 今すぐメール送信</button>': '') + mail +
 '<button type="button" class="wl-act px-2.5 py-1.5 bg-amber-500 text-slate-900 font-bold rounded-lg text-[11px] cursor-pointer" data-act="copy" data-key="' + esc(key) + '">文面をコピー</button>' +
 '<button type="button" class="wl-act px-2.5 py-1.5 bg-emerald-600 text-white font-bold rounded-lg text-[11px] cursor-pointer" data-act="notified" data-id="' + esc(item.id) + '" data-key="' + esc(key) + '">通知済みにする</button></div>';
 };
-el.innerHTML = warn + items.map(item => {
+const activeItems = items.filter(i => i.to >= today);
+const hitCount = activeItems.filter(i => !i.notifiedAt && waitCandidates(i, occupiedByDate).pri.length).length;
+const latestCreated = activeItems.reduce((mx, i) => Math.max(mx, Number(i.createdAt) || 0), 0);
+const summary = activeItems.length ? '<div class="p-3 bg-amber-500 text-slate-900 rounded-xl text-xs font-bold">キャンセル待ち ' + activeItems.length + '件' + (hitCount ? '／空き候補あり ' + hitCount + '件' : '') + (latestCreated ? '／最新登録 ' + esc(new Date(latestCreated).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : '') + '</div>' : '';
+el.innerHTML = warn + summary + items.map(item => {
 const expired = item.to < today;
 const cands = expired? { pri: [], later: []}: waitCandidates(item, occupiedByDate);
-const created = item.createdAt? new Date(item.createdAt).toLocaleDateString('ja-JP'): '';
+const created = item.createdAt? new Date(item.createdAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }): '';
+const fmtW = ds => { const dt = /^\d{4}-\d{2}-\d{2}$/.test(ds || '') ? new Date(ds + 'T00:00:00') : null; return dt ? (dt.getMonth() + 1) + '月' + dt.getDate() + '日（' + '日月火水木金土'[dt.getDay()] + '）' : (ds || ''); };
 return '<div class="p-3 border rounded-2xl ' + (expired? 'bg-gray-100 opacity-70': 'bg-amber-50/60') + ' text-xs space-y-2">' +
 '<div class="flex justify-between items-start gap-2 flex-wrap"><div class="font-bold text-gray-800 text-sm">' + esc(item.name) + ' 様' +
 (expired? ' <span class="text-[10px] bg-gray-500 text-white px-2 py-0.5 rounded-full">期限切れ</span>': '') +
 (item.notifiedAt? ' <span class="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full">通知済み ' + esc(new Date(item.notifiedAt).toLocaleDateString('ja-JP')) + '</span>': '') +
 '</div><button type="button" class="wl-act px-2.5 py-1 bg-white border border-red-300 text-red-600 font-bold rounded-lg text-[11px] cursor-pointer" data-act="delete" data-id="' + esc(item.id) + '">削除</button></div>' +
-'<div class="text-gray-600">希望: ' + esc(item.from) + '〜' + esc(item.to) + '／' + esc(WAIT_BAND[item.band] || item.band || '指定なし') + '／' + esc(item.menuName || '') + '（約' + (Number(item.menuTime) || 90) + '分）／' + esc(WAIT_LEAD[item.lead] || '当日でも可') + (created? '／登録 ' + esc(created): '') + '</div>' +
+'<div class="text-amber-900 font-bold text-sm">希望: ' + esc(fmtW(item.from)) + (item.to !== item.from ? '〜' + esc(fmtW(item.to)) : '') + '／' + esc(WAIT_BAND[item.band] || item.band || '指定なし') + '</div>' +
+'<div class="text-gray-600">' + esc(item.menuName || '') + '（約' + (Number(item.menuTime) || 90) + '分）／' + esc(WAIT_LEAD[item.lead] || '当日でも可') + (created? '／登録日時: ' + esc(created): '') + '</div>' +
 '<div class="text-gray-600">' + (item.phone? '<a class="underline font-bold" href="tel:' + esc(String(item.phone).replace(/[^0-9+]/g, '')) + '">' + esc(item.phone) + '</a>': '') + (item.email? '　' + esc(item.email): '') + (item.note? '<br>メモ: ' + esc(item.note): '') + '</div>' +
 (expired? '<div class="text-gray-500">希望期間を過ぎています。自動削除を試みます。</div>'
 : (cands.pri.length? '<div class="space-y-1.5"><div class="font-bold text-emerald-700">◎ 条件に合う空き</div>' + cands.pri.map(c => candBtns(item, c, '候補')).join('') + '</div>': '<div class="text-gray-500">条件に合う空きはまだありません。</div>') +
@@ -5956,6 +5995,22 @@ const act = btn.dataset.act, id = btn.dataset.id, key = btn.dataset.key;
 if (act === 'copy') {
 const rec = (window.__waitCand || {})[key];
 if (rec) fallbackCopy(rec.text);
+} else if (act === 'sendmail') {
+const rec = (window.__waitCand || {})[key];
+const it = waitItems.find(x => x.id === id);
+if (!rec || !it || !it.email) return;
+if (!(await askDialog({ title: '空きの案内メールを今送りますか？', message: it.name + ' 様（' + it.email + '）へ、' + rec.cand.date + ' ' + toHHMM(rec.cand.start) + '〜' + toHHMM(rec.cand.end) + ' の空き案内をそのまま送信します。', ok: '今すぐ送る' }))) return;
+try {
+const token = cloud.getIdToken ? await cloud.getIdToken() : '';
+const res = await fetch(MAIL_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'waitlistNotify', id, token, date: rec.cand.date, start: toHHMM(rec.cand.start), end: toHHMM(rec.cand.end) }) });
+const out = (await res.text()).trim();
+if (out === 'ok') {
+try { await cloud.waitUpdate(id, { notifiedAt: Date.now(), notifiedFor: key }); it.notifiedAt = Date.now(); } catch (e) { console.error(e); }
+renderWaitlistAdmin();
+showToast('✅ 送信しました', it.name + ' 様へ空きの案内メールを送りました。');
+} else if (out === 'wait') notify('同じ候補へのメールは、10分に1回までです。少し待ってからお試しください。');
+else notify('メールを送れませんでした。（' + out + '）メールアプリで開くボタンからも送れます。');
+} catch (e) { console.error(e); notify('メールを送れませんでした。通信状況を確認してください。'); }
 } else if (act === 'notified') {
 try {
 await cloud.waitUpdate(id, { notifiedAt: Date.now(), notifiedFor: key});
