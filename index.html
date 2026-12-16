@@ -849,10 +849,13 @@
           キャンセル待ち登録
         </h3>
         <p class="text-xs text-gray-500 mb-4">ご希望の日に空きが出たら、お店からご連絡します。キャンセル待ちはご予約の確定ではありません。空きの長さとメニューの時間が合う場合にご案内します。</p>
+        <button type="button" onclick="cancelWaitlistByCode()" class="w-full py-2.5 mb-4 bg-white border border-gray-300 text-gray-600 font-bold rounded-xl text-xs cursor-pointer">登録を取り消す（受付コードをお持ちの方）</button>
         <div id="wl-done" class="hidden mb-4 p-4 bg-emerald-50 border-2 border-emerald-400 rounded-2xl text-sm text-gray-800 space-y-2">
           <p class="font-bold text-emerald-800 text-base">✅ キャンセル待ちに登録しました</p>
           <p id="wl-done-detail" class="font-bold"></p>
           <p class="text-xs text-gray-600">まだご予約は確定していません。空きが出たらお店からご連絡します。ご連絡が届くまでは、ご来店の予定を確定しないでください。</p>
+          <p id="wl-done-code" class="text-xs text-gray-500"></p>
+          <button type="button" onclick="cancelWaitlistByCustomer()" class="w-full py-2.5 bg-white border border-red-300 text-red-600 font-bold rounded-xl text-xs cursor-pointer">この登録を取り消す</button>
           <button type="button" onclick="resetWaitlistForm()" class="w-full py-2.5 bg-white border border-emerald-400 text-emerald-800 font-bold rounded-xl text-xs cursor-pointer">別の登録をする</button>
         </div>
         <form id="waitlist-form" novalidate onsubmit="submitWaitlist(event)" class="space-y-4">
@@ -924,10 +927,13 @@
           時間外予約の申請
         </h3>
         <p class="text-xs text-gray-500 mb-4">通常より遅い時間に入りたい方のための申請です。お店が承認した場合のみご予約が確定します。受付は前日までです。時間外料金は所要時間により、90分以下 +¥1,100／180分以下 +¥2,200／それ以上 +¥3,300 が目安です（正確な合計はメニュー選択時に表示します）。</p>
+        <button type="button" onclick="cancelOvertimeByCode()" class="w-full py-2.5 mb-4 bg-white border border-gray-300 text-gray-600 font-bold rounded-xl text-xs cursor-pointer">申請を取り消す（受付コードをお持ちの方）</button>
         <div id="ot-done" class="hidden mb-4 p-4 bg-emerald-50 border-2 border-emerald-400 rounded-2xl text-sm text-gray-800 space-y-2">
           <p class="font-bold text-emerald-800 text-base">✅ 時間外予約の申請を受け付けました</p>
           <p id="ot-done-detail" class="font-bold"></p>
           <p class="text-xs text-gray-600">まだご予約は確定していません。お店が承認してご連絡した時点で確定します。承認のご連絡が届くまでは、ご来店の予定を確定しないでください。</p>
+          <p id="ot-done-code" class="text-xs text-gray-500"></p>
+          <button type="button" onclick="cancelOvertimeByCustomer()" class="w-full py-2.5 bg-white border border-red-300 text-red-600 font-bold rounded-xl text-xs cursor-pointer">この申請を取り消す</button>
           <button type="button" onclick="resetOvertimeForm()" class="w-full py-2.5 bg-white border border-emerald-400 text-emerald-800 font-bold rounded-xl text-xs cursor-pointer">別の申請をする</button>
         </div>
         <form id="overtime-form" novalidate onsubmit="submitOvertime(event)" class="space-y-4">
@@ -1179,7 +1185,7 @@
         <!-- キャンセル待ち一覧 -->
         <div data-atab="yoyaku" id="admin-wait-card" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2">
-            <i class="fa-solid fa-hourglass-half text-amber-600"></i> キャンセル待ち一覧
+            <i class="fa-solid fa-hourglass-half text-amber-600"></i> キャンセル待ち一覧<span id="wl-card-badge"></span>
           </h3>
           <p class="text-xs text-gray-500 mb-3">希望期間内の空きと自動で照合します。余り時間が0分または90分以上の候補を先に、余り30〜60分の候補は後回しとして分けます。開始時刻は空きの頭に寄せる前提です。</p>
           <div id="waitlist-admin-list" class="space-y-3"><p class="text-xs text-gray-400 py-3 text-center">キャンセル待ちはありません。</p></div>
@@ -1189,7 +1195,7 @@
         <!-- 時間外予約の申請一覧（キャンセル待ちとは別） -->
         <div data-atab="yoyaku" id="admin-overtime-card" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2">
-            <i class="fa-solid fa-moon text-violet-600"></i> 時間外予約の申請
+            <i class="fa-solid fa-moon text-violet-600"></i> 時間外予約の申請<span id="ot-card-badge"></span>
           </h3>
           <p class="text-xs text-gray-500 mb-3">承認制です。開始時刻を決めて「承認」すると通常の予約として登録されます。連絡はメールアプリ／文面コピーで送ってください（自動送信しません）。</p>
           <button type="button" onclick="toggleAdminFoldBox('ot-fee-box', this)" class="w-full py-2.5 mb-3 bg-white border border-violet-300 text-violet-800 font-bold rounded-xl text-xs cursor-pointer">時間外料金の設定を開く</button>
@@ -1379,7 +1385,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-x）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-y）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1910,6 +1916,13 @@ let adminFoldsDone = false;
 function initAdminFolds() {
   if (adminFoldsDone) return;
   adminFoldsDone = true;
+  const tabbar = document.getElementById('admin-tabbar');
+  if (tabbar) {
+    ['admin-overtime-card', 'admin-wait-card'].forEach(id => {
+      const card = document.getElementById(id);
+      if (card) { card.classList.add('mb-4'); tabbar.after(card); }
+    });
+  }
   document.querySelectorAll('[data-atab]').forEach(card => {
     if (card.id === 'admin-res-card') return;
     const h = card.querySelector(':scope > h3');
@@ -1964,8 +1977,9 @@ function renderAdminNotice() {
       const m = key.match(/^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})$/);
       if (m) (occupiedByDate[m[1]] = occupiedByDate[m[1]] || []).push((+m[2]) * 60 + (+m[3]));
     });
-    const waitHit = (typeof waitItems !== 'undefined' ? waitItems : []).filter(i => i.to >= today && !i.notifiedAt && typeof waitCandidates === 'function' && waitCandidates(i, occupiedByDate).pri.length);
-    if (waitHit.length) rows.push({ cls: 'bg-emerald-50 border-emerald-400 text-emerald-900', label: '⏳ キャンセル待ち', text: '空き候補が出ています（' + waitHit.length + '件）', go: "gotoAdminCard('admin-wait-card')" });
+    const waitActive = (typeof waitItems !== 'undefined' ? waitItems : []).filter(i => i.to >= today);
+    const waitHit = waitActive.filter(i => !i.notifiedAt && typeof waitCandidates === 'function' && waitCandidates(i, occupiedByDate).pri.length);
+    if (waitActive.length) rows.push({ cls: waitHit.length ? 'bg-emerald-50 border-emerald-400 text-emerald-900' : 'bg-amber-50 border-amber-400 text-amber-900', label: '⏳ キャンセル待ち', text: waitActive.length + '件' + (waitHit.length ? '（空き候補あり ' + waitHit.length + '件）' : ''), go: "gotoAdminCard('admin-wait-card')" });
   } catch (e) { console.warn(e); }
   try {
     if (typeof mgCandidates === 'function') mgCandidates().forEach(c => rows.push({
@@ -5817,6 +5831,27 @@ return '<button type="button" data-id="' + esc(m.id) + '" onclick="selectWaitMen
 updateWaitDates();
 paintWaitChips();
 }
+async function doCancelWaitlist(id) {
+if (!/^wl[a-z0-9]{6,24}$/.test(id || '')) { notify('受付コードをご確認ください。'); return false; }
+if (!(await askDialog({ title: 'キャンセル待ちを取り消しますか？', message: 'この登録を取り消します。空きが出てもご連絡しなくなります。', ok: '取り消す' }))) return false;
+try {
+await cloud.waitDel(id);
+try { fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'waitlistCancelled', id }) }).catch(() => {}); } catch (err) {}
+try { localStorage.removeItem('rhp_wl_last_submit'); localStorage.removeItem('rhp_wl_last_id'); } catch (err) {}
+notify('キャンセル待ちを取り消しました。');
+return true;
+} catch (err) { console.error(err); notify('取り消せませんでした。受付コードをご確認のうえ、お電話か公式LINEでご連絡ください。（' + errText(err) + '）'); return false; }
+}
+async function cancelWaitlistByCustomer() {
+let id = '';
+try { id = localStorage.getItem('rhp_wl_last_id') || ''; } catch (err) {}
+if (await doCancelWaitlist(id)) resetWaitlistForm();
+}
+async function cancelWaitlistByCode() {
+const w = openSheet('<div class="font-bold text-sm">キャンセル待ちの取り消し</div><p class="text-xs text-gray-600">登録完了時に表示された受付コードを入れてください。</p><input type="text" class="cc-code ' + inputCls + '" placeholder="受付コード（例：wl...）" autocomplete="off">' + sheetButtons('取り消す'));
+w.querySelector('.sh-cancel').onclick = () => w.remove();
+w.querySelector('.sh-ok').onclick = async () => { const code = w.querySelector('.cc-code').value.trim(); w.remove(); await doCancelWaitlist(code); };
+}
 let wlSubmitting = false;
 function resetWaitlistForm() {
 const done = document.getElementById('wl-done');
@@ -5864,7 +5899,9 @@ if (btn) { btn.disabled = true; btn.textContent = '登録中…'; }
 try {
 await cloud.waitAdd(id, data);
 try { fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'waitlistApplied', id, name, phone, email, from, to, band, menuName: menu.name, menuTime: data.menuTime, note }) }).catch(() => {}); } catch (err) {}
-try { localStorage.setItem('rhp_wl_last_submit', JSON.stringify({ key: dupKey, at: Date.now() })); } catch (err) {}
+try { localStorage.setItem('rhp_wl_last_submit', JSON.stringify({ key: dupKey, at: Date.now() })); localStorage.setItem('rhp_wl_last_id', id); } catch (err) {}
+const wlCode = document.getElementById('wl-done-code');
+if (wlCode) wlCode.textContent = '受付コード: ' + id + '（取り消すときに使います。控えておいてください）';
 saveCustomerInfo(name, phone, email);
 const fmtD = ds => { const dt = new Date(ds + 'T00:00:00'); return (dt.getMonth() + 1) + '月' + dt.getDate() + '日（' + '日月火水木金土'[dt.getDay()] + '）'; };
 const done = document.getElementById('wl-done');
@@ -5940,6 +5977,8 @@ return item.name + ' 様\n\nRHP hair designです。キャンセル待ちでご�
 function renderWaitlistAdmin() {
 const el = document.getElementById('waitlist-admin-list');
 if (!el) return;
+const wlBadge = document.getElementById('wl-card-badge');
+if (wlBadge) { const n = waitItems.filter(i => i.to >= ymd(new Date())).length; wlBadge.innerHTML = n ? ' <span class="px-2 py-0.5 rounded-full bg-amber-500 text-slate-900 text-xs">' + n + '</span>' : ''; }
 if (typeof renderAdminNotice === 'function') renderAdminNotice();
 const today = ymd(new Date());
 const occupiedByDate = {};
@@ -6221,6 +6260,27 @@ const tail = !otSelectedDate ? '／希望日を選ぶと、空いている開始
 : '／空いている開始時刻だけ表示しています（開始は' + toHHMM(starts[starts.length - 1]) + 'まで）';
 note.textContent = 'メニュー料金 ¥' + price.toLocaleString() + ' ＋ 時間外料金 ¥' + fee.toLocaleString() + ' ＝ 合計 ¥' + (price + fee).toLocaleString() + '（約' + dur + '分）' + tail;
 }
+async function doCancelOvertime(id) {
+if (!/^ot[a-z0-9]{6,24}$/.test(id || '')) { notify('受付コードをご確認ください。'); return false; }
+if (!(await askDialog({ title: '時間外予約の申請を取り消しますか？', message: 'この申請を取り消します。すでに承認されてご予約が確定している場合は、お電話か公式LINEでご連絡ください。', ok: '取り消す' }))) return false;
+try {
+await cloud.overtimeUpdate(id, { status: 'cancelled', cancelledAt: Date.now() });
+try { fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'overtimeCancelled', id }) }).catch(() => {}); } catch (err) {}
+try { localStorage.removeItem('rhp_ot_last_submit'); localStorage.removeItem('rhp_ot_last_id'); } catch (err) {}
+notify('時間外予約の申請を取り消しました。');
+return true;
+} catch (err) { console.error(err); notify('取り消せませんでした。受付コードをご確認のうえ、お電話か公式LINEでご連絡ください。（' + errText(err) + '）'); return false; }
+}
+async function cancelOvertimeByCustomer() {
+let id = '';
+try { id = localStorage.getItem('rhp_ot_last_id') || ''; } catch (err) {}
+if (await doCancelOvertime(id)) resetOvertimeForm();
+}
+async function cancelOvertimeByCode() {
+const w = openSheet('<div class="font-bold text-sm">時間外予約の申請の取り消し</div><p class="text-xs text-gray-600">申請完了時に表示された受付コードを入れてください。</p><input type="text" class="cc-code ' + inputCls + '" placeholder="受付コード（例：ot...）" autocomplete="off">' + sheetButtons('取り消す'));
+w.querySelector('.sh-cancel').onclick = () => w.remove();
+w.querySelector('.sh-ok').onclick = async () => { const code = w.querySelector('.cc-code').value.trim(); w.remove(); await doCancelOvertime(code); };
+}
 let otSubmitting = false;
 function resetOvertimeForm() {
 const done = document.getElementById('ot-done');
@@ -6284,7 +6344,9 @@ if (btn) { btn.disabled = true; btn.textContent = '申請中…'; }
 try {
 await cloud.overtimeAdd(id, data);
 try { fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'overtimeApplied', id, name, phone, email, date, after, menuName: menu.name, menuTime: dur, totalPrice: price + fee, note }) }).catch(() => {}); } catch (err) {}
-try { localStorage.setItem('rhp_ot_last_submit', JSON.stringify({ key: dupKey, at: Date.now() })); } catch (err) {}
+try { localStorage.setItem('rhp_ot_last_submit', JSON.stringify({ key: dupKey, at: Date.now() })); localStorage.setItem('rhp_ot_last_id', id); } catch (err) {}
+const otCode = document.getElementById('ot-done-code');
+if (otCode) otCode.textContent = '受付コード: ' + id + '（取り消すときに使います。控えておいてください）';
 saveCustomerInfo(name, phone, email);
 const dt = new Date(date + 'T00:00:00');
 const detail = (dt.getMonth() + 1) + '月' + dt.getDate() + '日（' + '日月火水木金土'[dt.getDay()] + '）' + after + '以降／' + menu.name + '／合計 ¥' + (price + fee).toLocaleString();
@@ -6368,12 +6430,14 @@ else notify('メールを送れませんでした。（' + res + '）メール�
 function renderOvertimeAdmin() {
 const el = document.getElementById('overtime-admin-list');
 if (!el) return;
+const otBadge = document.getElementById('ot-card-badge');
+if (otBadge) { const n = overtimeItems.filter(i => i.status === 'pending' && i.date >= ymd(new Date())).length; otBadge.innerHTML = n ? ' <span class="px-2 py-0.5 rounded-full bg-violet-600 text-white text-xs">' + n + '</span>' : ''; }
 if (typeof renderAdminNotice === 'function') renderAdminNotice();
 if (typeof renderAdminCalendar === 'function' && document.getElementById('admin-calendar')) { /* 申請バッジは次のカレンダー描画で反映 */ }
 renderOvertimeSettingsInputs();
 const today = ymd(new Date());
 const items = [...overtimeItems].sort((a, b) => {
-const rank = x => x.status === 'approved' ? 2 : x.status === 'declined' ? 3 : (x.date < today ? 1 : 0);
+const rank = x => x.status === 'approved' ? 2 : x.status === 'declined' ? 3 : x.status === 'cancelled' ? 4 : (x.date < today ? 1 : 0);
 return rank(a) - rank(b) || String(a.date).localeCompare(String(b.date)) || (a.createdAt || 0) - (b.createdAt || 0);
 });
 const warn = overtimeErrorMsg ? '<div class="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700 font-bold">⚠️ 時間外予約の申請を読み込めませんでした。保存先の設定（Firestoreルール）が必要な可能性があります。（' + esc(overtimeErrorMsg) + '）</div>' : '';
@@ -6387,6 +6451,8 @@ const statusBadge = item.status === 'approved'
 ? '<span class="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full">承認済み' + (item.approvedStart ? ' ' + esc(item.approvedStart) + '開始' : '') + '</span>'
 : item.status === 'declined'
 ? '<span class="text-[10px] bg-gray-500 text-white px-2 py-0.5 rounded-full">見送り</span>'
+: item.status === 'cancelled'
+? '<span class="text-[10px] bg-gray-400 text-white px-2 py-0.5 rounded-full">お客様取消</span>'
 : expired
 ? '<span class="text-[10px] bg-gray-500 text-white px-2 py-0.5 rounded-full">期限切れ（見送り扱い）</span>'
 : '<span class="text-[10px] bg-violet-600 text-white px-2 py-0.5 rounded-full">未対応</span>';
