@@ -1367,7 +1367,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-s）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-t）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -6077,6 +6077,7 @@ otSubmitting = true;
 if (btn) { btn.disabled = true; btn.textContent = '申請中…'; }
 try {
 await cloud.overtimeAdd(id, data);
+try { fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'overtimeApplied', id, name, phone, email, date, after, menuName: menu.name, menuTime: dur, totalPrice: price + fee, note }) }).catch(() => {}); } catch (err) {}
 try { localStorage.setItem('rhp_ot_last_submit', JSON.stringify({ key: dupKey, at: Date.now() })); } catch (err) {}
 saveCustomerInfo(name, phone, email);
 const dt = new Date(date + 'T00:00:00');
@@ -6140,6 +6141,24 @@ set('ot-fee90', st.fee90 != null ? st.fee90 : 1100);
 set('ot-fee180', st.fee180 != null ? st.fee180 : 2200);
 set('ot-feeover', st.feeOver != null ? st.feeOver : 3300);
 }
+async function sendOvertimeDecisionMail(item) {
+try {
+const token = cloud.getIdToken ? await cloud.getIdToken() : '';
+if (!token) return 'notoken';
+const res = await fetch(MAIL_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: item.status === 'approved' ? 'overtimeApproved' : 'overtimeDeclined', id: item.id, token }) });
+return (await res.text()).trim();
+} catch (e) { console.error(e); return 'unknown'; }
+}
+async function askSendOvertimeMail(item) {
+if (!item.email) return;
+const kind = item.status === 'approved' ? '確定' : '見送り';
+if (!(await askDialog({ title: kind + 'メールを今送りますか？', message: item.name + ' 様（' + item.email + '）へ、時間外予約の' + kind + 'メールをそのまま送信します。', ok: '今すぐ送る' }))) return;
+const res = await sendOvertimeDecisionMail(item);
+if (res === 'ok') showToast('✅ 送信しました', item.name + ' 様へ' + kind + 'メールを送りました。');
+else if (res === 'wait') notify('同じ申請へのメールは、10分に1回までです。少し待ってからお試しください。');
+else if (res === 'unknown') showToast('送信をお願いしました', '届くまで数十秒かかることがあります。（結果は確認できませんでした）');
+else notify('メールを送れませんでした。（' + res + '）メールアプリで開くボタンからも送れます。');
+}
 function renderOvertimeAdmin() {
 const el = document.getElementById('overtime-admin-list');
 if (!el) return;
@@ -6179,12 +6198,12 @@ actions = '<div class="flex items-center gap-2 flex-wrap">' +
 } else if (item.status === 'approved') {
 const text = overtimeApproveText(item, item.approvedStart || suggest);
 window.__otText = window.__otText || {}; window.__otText[item.id] = text;
-actions = '<div class="flex items-center gap-2 flex-wrap">' + mailBtn('時間外予約が確定しました', text) +
+actions = '<div class="flex items-center gap-2 flex-wrap">' + (item.email ? '<button type="button" class="ot-act px-3 py-2 bg-violet-600 text-white font-bold rounded-lg text-[11px] cursor-pointer" data-act="sendmail" data-id="' + esc(item.id) + '">✉ 今すぐメール送信</button>' : '') + mailBtn('時間外予約が確定しました', text) +
 '<button type="button" class="ot-act px-2.5 py-1.5 bg-amber-500 text-slate-900 font-bold rounded-lg text-[11px] cursor-pointer" data-act="copy" data-id="' + esc(item.id) + '">確定文面をコピー</button></div>';
 } else if (item.status === 'declined') {
 const text = overtimeDeclineText(item);
 window.__otText = window.__otText || {}; window.__otText[item.id] = text;
-actions = '<div class="flex items-center gap-2 flex-wrap">' + mailBtn('時間外予約の申請について', text) +
+actions = '<div class="flex items-center gap-2 flex-wrap">' + (item.email ? '<button type="button" class="ot-act px-3 py-2 bg-violet-600 text-white font-bold rounded-lg text-[11px] cursor-pointer" data-act="sendmail" data-id="' + esc(item.id) + '">✉ 今すぐメール送信</button>' : '') + mailBtn('時間外予約の申請について', text) +
 '<button type="button" class="ot-act px-2.5 py-1.5 bg-amber-500 text-slate-900 font-bold rounded-lg text-[11px] cursor-pointer" data-act="copy" data-id="' + esc(item.id) + '">見送り文面をコピー</button></div>';
 }
 return '<div class="p-3 border rounded-2xl ' + (expired || item.status !== 'pending' ? 'bg-gray-50' : 'bg-violet-50/60') + ' text-xs space-y-2">' +
@@ -6202,7 +6221,9 @@ btn.onclick = async () => {
 const act = btn.dataset.act, id = btn.dataset.id;
 const item = overtimeItems.find(x => x.id === id);
 if (!item) return;
-if (act === 'copy') {
+if (act === 'sendmail') {
+await askSendOvertimeMail(item);
+} else if (act === 'copy') {
 const text = (window.__otText || {})[id];
 if (text) fallbackCopy(text);
 } else if (act === 'delete') {
@@ -6218,7 +6239,8 @@ try {
 await cloud.overtimeUpdate(id, { status: 'declined', decidedAt: Date.now() });
 item.status = 'declined';
 renderOvertimeAdmin();
-showToast('見送りにしました', '見送り文面のメール／コピーボタンから連絡できます。');
+showToast('見送りにしました', item.name + ' 様の時間外申請を見送りにしました。');
+await askSendOvertimeMail(item);
 } catch (e) { console.error(e); notify('見送りにできませんでした。（' + errText(e) + '）'); }
 } else if (act === 'approve') {
 const input = el.querySelector('.ot-start[data-id="' + id + '"]');
@@ -6240,8 +6262,9 @@ menuPrice: Number(item.menuPrice) || 0, totalPrice: Number(item.totalPrice) || 0
 };
 if (kana) data.kana = kana;
 btn.disabled = true;
+const rid = newCode();
 try {
-await bookWithKana(newCode(), data, keys);
+await bookWithKana(rid, data, keys);
 } catch (err) {
 console.error(err);
 btn.disabled = false;
@@ -6249,7 +6272,7 @@ notify('予約を入れられませんでした。その時間が埋まったか
 return;
 }
 try {
-await cloud.overtimeUpdate(id, { status: 'approved', approvedStart: start, decidedAt: Date.now() });
+await cloud.overtimeUpdate(id, { status: 'approved', approvedStart: start, decidedAt: Date.now(), rid });
 item.status = 'approved'; item.approvedStart = start;
 } catch (e) {
 console.error(e);
@@ -6257,6 +6280,7 @@ notify('予約は登録できましたが、申請の状態を更新できませ
 }
 renderOvertimeAdmin();
 showToast('✅ 承認しました', item.date + ' ' + start + '〜 ' + item.name + ' 様（時間外・合計 ¥' + (Number(item.totalPrice) || 0).toLocaleString() + '）');
+await askSendOvertimeMail(item);
 }
 };
 });
@@ -6401,6 +6425,7 @@ showToast('✅ 承認しました', item.date + ' ' + start + '〜 ' + item.name
 
     cloud.login = pw => signInWithEmailAndPassword(auth, ADMIN_EMAIL, pw);
     cloud.isAdmin = () => !!auth.currentUser && auth.currentUser.email === ADMIN_EMAIL;
+    cloud.getIdToken = () => auth.currentUser ? auth.currentUser.getIdToken() : Promise.resolve('');
 
     cloud.book = (rid, data, keys) => runTransaction(db, async tx => {
       for (const k of keys) { if ((await tx.get(doc(col('slots'), k))).exists()) throw new Error('taken'); }
