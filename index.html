@@ -1361,7 +1361,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-n）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-o）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -3545,7 +3545,10 @@ function showTab(tabName) {
       const dayRes = state.reservations.filter(r => r.date === calSelected);
       const closedNow = isClosedDay(calSelected);
       const blockTimes = Object.keys(state.slots).filter(k => k.indexOf(calSelected + '_') === 0 && state.slots[k] === 'BLOCK').map(k => { const x = k.split('_')[1]; return x.slice(0, 2) + ':' + x.slice(2); });
-      const times = [...new Set([...(closedNow ? [] : dayTimes(calSelected)), ...dayRes.map(r => r.time), ...blockTimes])].sort();
+      // 閉店をオーバーする予約・消し込みは、その分だけ時間の行を延長して最後まで表示する
+      const occupiedTimes = Object.keys(state.slots).filter(k => k.indexOf(calSelected + '_') === 0 && state.slots[k]).map(k => { const x = k.split('_')[1]; return x.slice(0, 2) + ':' + x.slice(2); });
+      const coveredResTimes = dayRes.flatMap(r => coveredTimes(r.time, Number(r.dur) || 90));
+      const times = [...new Set([...(closedNow ? [] : dayTimes(calSelected)), ...dayRes.map(r => r.time), ...blockTimes, ...occupiedTimes, ...coveredResTimes])].sort();
       const row = (t, inner, cls) => `<div class="flex gap-2 items-start text-xs p-2.5 rounded-xl border ${cls}"><div class="font-bold w-12 shrink-0 pt-1">${esc(t)}</div>${inner}</div>`;
       const btn = (cls, onclick, label) => `<button type="button" onclick="${onclick}" class="shrink-0 px-2.5 py-1.5 font-bold rounded-lg cursor-pointer ${cls}">${label}</button>`;
       const ruleNote = (() => { const p = []; const lm = dayOpt(calSelected, 'lm'), fm = dayOpt(calSelected, 'fm'); if (lm === 'on') p.push('最終予約時刻：この日だけ使う（閉店 ' + (dayOpt(calSelected, 'ca') || '') + '）'); if (lm === 'off') p.push('最終予約時刻：この日だけ使わない'); if (fm === 'on') p.push('空き絞り込み：この日だけオン'); if (fm === 'off') p.push('空き絞り込み：この日だけオフ'); return p.length ? `<p class="text-[11px] text-slate-700 mb-1">${esc(p.join('／'))}</p>` : ''; })();
