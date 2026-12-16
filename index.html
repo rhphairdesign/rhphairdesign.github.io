@@ -1031,8 +1031,10 @@
         </div>
       </div>
 
+      <div id="admin-notice" class="mb-4"></div>
+
       <div id="admin-tabbar" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:16px;scroll-margin-top:130px">
-        <button type="button" class="atab-btn on" data-t="yoyaku" onclick="adminTab('yoyaku')">予約</button>
+        <button type="button" class="atab-btn on" data-t="yoyaku" onclick="adminTab('yoyaku')">予約<span id="admin-tab-badge"></span></button>
         <button type="button" class="atab-btn" data-t="okyaku" onclick="adminTab('okyaku')">お客様</button>
         <button type="button" class="atab-btn" data-t="settei" onclick="adminTab('settei')">お店の設定</button>
         <button type="button" class="atab-btn" data-t="data" onclick="adminTab('data')">データ</button>
@@ -1089,16 +1091,18 @@
         </div>
 
         <!-- ご予約一覧・確認メール作成 -->
-        <div data-atab="yoyaku" class="bg-white rounded-3xl p-5 shadow-sm border">
+        <div data-atab="yoyaku" id="admin-res-card" class="bg-white rounded-3xl p-5 shadow-sm border">
           <div class="flex justify-between items-center mb-4 flex-wrap gap-2">
             <h3 class="font-bold text-gray-800 flex items-center gap-2">
-              <i class="fa-solid fa-calendar-check text-amber-600"></i> ご予約一覧・一週間分リマインドメール作成
+              <i class="fa-solid fa-calendar-check text-amber-600"></i> ご予約一覧
             </h3>
             <button type="button" onclick="downloadCSV()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs font-bold rounded-xl flex items-center gap-1 shadow cursor-pointer">
               <i class="fa-solid fa-file-csv text-amber-400"></i> CSV出力
             </button>
           </div>
 
+          <button type="button" onclick="toggleAdminFoldBox('reminder-box', this)" class="w-full py-3 mb-4 bg-white border-2 border-amber-300 text-amber-900 font-bold rounded-2xl text-sm cursor-pointer">✉ メール・リマインドを開く</button>
+          <div id="reminder-box" class="hidden">
           <!-- 一週間分一括メール作成機能 -->
           <div class="bg-amber-50/70 p-4 rounded-2xl border border-amber-200 mb-4 space-y-3 text-xs">
             <div class="font-bold text-amber-900 flex items-center gap-1.5">
@@ -1140,6 +1144,7 @@
               <p id="remind-auto-status" class="text-gray-600"></p>
             </div>
           <div id="weekly-reminder-output" class="space-y-3 mb-6 hidden"></div>
+          </div>
 
           <div id="new-box" class="mb-3"></div>
           <div id="admin-calendar" class="mb-5"></div>
@@ -1166,7 +1171,7 @@
 
 
         <!-- キャンセル待ち一覧 -->
-        <div data-atab="yoyaku" class="bg-white rounded-3xl p-5 shadow-sm border">
+        <div data-atab="yoyaku" id="admin-wait-card" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2">
             <i class="fa-solid fa-hourglass-half text-amber-600"></i> キャンセル待ち一覧
           </h3>
@@ -1176,12 +1181,13 @@
 
 
         <!-- 時間外予約の申請一覧（キャンセル待ちとは別） -->
-        <div data-atab="yoyaku" class="bg-white rounded-3xl p-5 shadow-sm border">
+        <div data-atab="yoyaku" id="admin-overtime-card" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2">
             <i class="fa-solid fa-moon text-violet-600"></i> 時間外予約の申請
           </h3>
           <p class="text-xs text-gray-500 mb-3">承認制です。開始時刻を決めて「承認」すると通常の予約として登録されます。連絡はメールアプリ／文面コピーで送ってください（自動送信しません）。</p>
-          <div class="p-3 border rounded-xl bg-violet-50 space-y-2 mb-3 text-xs">
+          <button type="button" onclick="toggleAdminFoldBox('ot-fee-box', this)" class="w-full py-2.5 mb-3 bg-white border border-violet-300 text-violet-800 font-bold rounded-xl text-xs cursor-pointer">時間外料金の設定を開く</button>
+          <div id="ot-fee-box" class="hidden p-3 border rounded-xl bg-violet-50 space-y-2 mb-3 text-xs">
             <div class="font-bold text-gray-700">時間外料金の設定</div>
             <div class="grid grid-cols-3 gap-2">
               <div><label class="block font-bold text-gray-700 mb-1">90分以下（円）</label><input type="number" id="ot-fee90" min="0" step="100" class="w-full p-2.5 border rounded-xl bg-white"></div>
@@ -1194,7 +1200,7 @@
         </div>
 
         <!-- ダッシュボード -->
-        <div data-atab="yoyaku" class="bg-white rounded-3xl p-5 shadow-sm border">
+        <div data-atab="yoyaku" id="admin-dash-card" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
             <i class="fa-solid fa-chart-line text-amber-600"></i> 今月の売上・予約状況ダッシュボード
           </h3>
@@ -1284,7 +1290,7 @@
         </div>
 
         <!-- お客様の統合 -->
-        <div data-atab="okyaku" class="bg-white rounded-3xl p-5 shadow-sm border">
+        <div data-atab="okyaku" id="admin-merge-card" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fa-solid fa-people-arrows text-amber-600"></i> お客様の統合（同じ方が2人分のとき）</h3>
           <p class="text-xs text-gray-500 mb-3">お名前（一部でOK）か電話番号で検索して、同じ方をチェックしてください。カルテ・来店履歴・写真・予約が1人にまとまります。実行の前に確認画面が出ます。</p>
           <input type="text" id="mg-search" oninput="renderMerge()" placeholder="お名前・電話番号で検索" class="w-full p-2.5 border rounded-xl bg-gray-50 text-xs mb-3">
@@ -1367,7 +1373,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-t）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-w）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1722,7 +1728,7 @@
       setReservations(a) { state.reservations = a; reservationsLoaded = true; renderReservations(); updateDashboard(); renderAdminCalendar(); if (typeof renderOvertimeAdmin === 'function') renderOvertimeAdmin(); if (typeof maybeAutoRemind === 'function') maybeAutoRemind(); },
       setWaitlist(a) { waitItems = a || []; waitErrorMsg = ''; renderWaitlistAdmin(); maybeDeleteExpiredWait(); },
       setWaitError(msg) { waitErrorMsg = msg || ''; renderWaitlistAdmin(); },
-      setOvertime(a) { overtimeItems = a || []; overtimeErrorMsg = ''; renderOvertimeAdmin(); },
+      setOvertime(a) { overtimeItems = a || []; overtimeErrorMsg = ''; renderOvertimeAdmin(); renderAdminCalendar(); },
       setOvertimeError(msg) { overtimeErrorMsg = msg || ''; renderOvertimeAdmin(); },
       get(key) { return key in this.cache ? this.cache[key] : null; },
       set(key, val) {
@@ -1888,6 +1894,87 @@ function openPrivacy() {
 }
 function closePrivacy() { document.getElementById('privacy-modal').classList.add('hidden'); }
 
+function toggleAdminFoldBox(id, btn) {
+  const box = document.getElementById(id);
+  if (!box) return;
+  const open = box.classList.toggle('hidden') === false;
+  if (btn) btn.textContent = btn.textContent.replace(open ? 'を開く' : 'を閉じる', open ? 'を閉じる' : 'を開く');
+}
+let adminFoldsDone = false;
+function initAdminFolds() {
+  if (adminFoldsDone) return;
+  adminFoldsDone = true;
+  document.querySelectorAll('[data-atab]').forEach(card => {
+    if (card.id === 'admin-res-card') return;
+    const h = card.querySelector(':scope > h3');
+    if (!h) return;
+    const body = document.createElement('div');
+    body.className = 'admin-fold-body hidden mt-3';
+    while (h.nextSibling) body.appendChild(h.nextSibling);
+    card.appendChild(body);
+    h.classList.add('cursor-pointer');
+    h.style.marginBottom = '0';
+    const arrow = document.createElement('span');
+    arrow.className = 'ml-auto text-gray-400 text-sm';
+    arrow.textContent = '▸ 開く';
+    h.appendChild(arrow);
+    h.onclick = () => {
+      const open = body.classList.toggle('hidden') === false;
+      arrow.textContent = open ? '▾ 閉じる' : '▸ 開く';
+      card.dataset.userClosed = open ? '' : '1';
+    };
+  });
+}
+function openAdminCard(id) {
+  const card = document.getElementById(id);
+  if (!card) return;
+  const body = card.querySelector('.admin-fold-body');
+  if (body && body.classList.contains('hidden')) {
+    body.classList.remove('hidden');
+    card.dataset.userClosed = '';
+    const arrow = card.querySelector(':scope > h3 span.ml-auto');
+    if (arrow) arrow.textContent = '▾ 閉じる';
+  }
+  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+function gotoAdminCard(id) { adminTab('yoyaku', true); setTimeout(() => openAdminCard(id), 50); }
+function renderAdminNotice() {
+  const el = document.getElementById('admin-notice');
+  if (!el) return;
+  const today = ymd(new Date());
+  const rows = [];
+  const ot = (typeof overtimeItems !== 'undefined' ? overtimeItems : []).filter(i => i.status === 'pending');
+  const otPend = ot.filter(i => i.date >= today).sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const otExpired = ot.filter(i => i.date < today);
+  otPend.forEach(i => rows.push({ cls: 'bg-violet-50 border-violet-400 text-violet-900', label: '🌙 時間外申請', text: i.date.slice(5).replace('-', '/') + ' ' + (i.after || '') + '以降／' + (i.menuName || ''), go: "gotoAdminCard('admin-overtime-card')" }));
+  if (otExpired.length) rows.push({ cls: 'bg-gray-50 border-gray-300 text-gray-700', label: '🌙 期限切れ申請', text: otExpired.length + '件（見送り扱い）', go: "gotoAdminCard('admin-overtime-card')" });
+  const conflicts = (typeof hpConflicts === 'function') ? hpConflicts() : [];
+  const news = (typeof newItems === 'function') ? newItems() : [];
+  if (conflicts.length) rows.push({ cls: 'bg-red-50 border-red-400 text-red-800', label: '⚠️ 被りあり', text: conflicts.length + '件', go: "gotoAdminCard('admin-res-card')" });
+  if (news.length) rows.push({ cls: 'bg-amber-50 border-amber-400 text-amber-900', label: '🔔 新着', text: news.length + '件', go: "gotoAdminCard('admin-res-card')" });
+  try {
+    const occupiedByDate = {};
+    Object.keys(state.slots || {}).forEach(key => {
+      const m = key.match(/^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})$/);
+      if (m) (occupiedByDate[m[1]] = occupiedByDate[m[1]] || []).push((+m[2]) * 60 + (+m[3]));
+    });
+    const waitHit = (typeof waitItems !== 'undefined' ? waitItems : []).filter(i => i.to >= today && !i.notifiedAt && typeof waitCandidates === 'function' && waitCandidates(i, occupiedByDate).pri.length);
+    if (waitHit.length) rows.push({ cls: 'bg-emerald-50 border-emerald-400 text-emerald-900', label: '⏳ キャンセル待ち', text: '空き候補が出ています（' + waitHit.length + '件）', go: "gotoAdminCard('admin-wait-card')" });
+  } catch (e) { console.warn(e); }
+  try {
+    if (typeof mgCandidates === 'function') mgCandidates().forEach(c => rows.push({
+      cls: 'bg-sky-50 border-sky-400 text-sky-900', label: '👥 統合候補',
+      text: c.sameName ? c.a.name + ' 様（◎メール・名前が完全一致）' : c.a.name + ' 様と' + c.b.name + ' 様（○メール一致・名前違い）',
+      go: 'mgPickCandidate(' + jsq(c.a.key) + ',' + jsq(c.b.key) + ')',
+      dismiss: 'mgDismissCandidate(' + jsq(c.pairKey) + ')'
+    }));
+  } catch (e) { console.warn(e); }
+  const badge = document.getElementById('admin-tab-badge');
+  if (badge) badge.innerHTML = rows.length ? ' <span class="px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[10px]">' + rows.length + '</span>' : '';
+  if (!rows.length) { el.innerHTML = '<div class="px-4 py-2.5 bg-white border border-gray-200 rounded-2xl text-xs text-gray-500 font-bold">✅ 対応が必要なものはありません</div>'; return; }
+  el.innerHTML = '<div class="bg-white border-2 border-amber-400 rounded-2xl p-3 shadow-sm space-y-1.5"><div class="font-bold text-sm">📌 お知らせ <span class="px-2 py-0.5 rounded-full bg-red-500 text-white text-xs">' + rows.length + '</span></div>' +
+    rows.map(r => '<div class="flex gap-1.5"><button type="button" onclick="' + r.go + '" class="flex-1 text-left px-3 py-2.5 border rounded-xl text-xs font-bold cursor-pointer ' + r.cls + '">' + esc(r.label) + '　' + esc(r.text) + '<span class="float-right">›</span></button>' + (r.dismiss ? '<button type="button" title="候補を消す" onclick="' + r.dismiss + '" class="shrink-0 px-2.5 border rounded-xl text-xs font-bold bg-white text-gray-500 cursor-pointer">✕</button>' : '') + '</div>').join('') + '</div>';
+}
 function adminTab(n, noScroll) {
   document.querySelectorAll('[data-atab]').forEach(el => el.classList.toggle('atab-off', el.dataset.atab !== n));
   document.querySelectorAll('.atab-btn').forEach(b => b.classList.toggle('on', b.dataset.t === n));
@@ -1977,6 +2064,8 @@ function showTab(tabName) {
       renderCustomHolidays();
       updateDashboard();
       renderWaitMenuOptions();
+      initAdminFolds();
+      renderAdminNotice();
       applySavedCustomer();
       renderRemindSettings();
       renderBackupLast();
@@ -3521,12 +3610,15 @@ function showTab(tabName) {
       return { ok: true, dur, keys };
     }
 
+    function todayS0() { return ymd(new Date()); }
     function renderAdminCalendar() {
       const el = document.getElementById('admin-calendar');
       if (!el) return;
       renderNewBox();
+      if (typeof renderAdminNotice === 'function') renderAdminNotice();
       if (calMode === 'time' && timeEdit) { el.innerHTML = renderTimeEditScreen(); return; }
       const newCnt = {}; newItems().forEach(i => { newCnt[i.date] = (newCnt[i.date] || 0) + 1; });
+      const otCnt = {}; (typeof overtimeItems !== 'undefined' ? overtimeItems : []).forEach(i => { if (i.status === 'pending' && i.date >= todayS0()) otCnt[i.date] = (otCnt[i.date] || 0) + 1; });
       const y = calMonth.getFullYear(), m = calMonth.getMonth();
       const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
       const todayS = ymd(new Date());
@@ -3549,9 +3641,9 @@ function showTab(tabName) {
         const changed = calMode === 'hol' && holDraft && closed !== saved;
         const n = cnt[s] || 0;
         const cls = closed ? 'bg-red-100 border-red-300 text-red-600' : (calMode === 'res' && s === calSelected ? 'bg-amber-400 border-amber-500 text-slate-900' : 'bg-white');
-        h += `<button type="button" onclick="selectCalDay('${s}')" class="relative h-12 border rounded-xl text-xs font-bold flex flex-col items-center justify-center cursor-pointer ${cls} ${s === todayS ? 'ring-2 ring-slate-900' : ''} ${changed ? 'ring-2 ring-offset-1 ring-amber-500' : ''}">${hasDaySet(s) ? '<span class="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-sky-500"></span>' : ''}${extFor(s) ? '<span class="absolute bottom-0.5 left-1 text-[9px] font-bold text-violet-700">延</span>' : ''}${newCnt[s] ? `<span class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] leading-4">${newCnt[s]}</span>` : ''}<span>${d}</span>${closed ? `<span class="text-[9px]">${changed ? '休（変更）' : '休'}${n ? ' ' + n + '人' : ''}</span>` : (n ? `<span class="mt-0.5 px-1.5 rounded-full bg-emerald-600 text-white text-[10px] leading-4">${n}人</span>` : (changed ? '<span class="text-[9px] text-amber-600">変更</span>' : ''))}</button>`;
+        h += `<button type="button" onclick="selectCalDay('${s}')" class="relative h-14 border rounded-xl text-xs font-bold flex flex-col items-center justify-center cursor-pointer ${cls} ${s === todayS ? 'ring-2 ring-slate-900' : ''} ${changed ? 'ring-2 ring-offset-1 ring-amber-500' : ''}">${hasDaySet(s) ? '<span class="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-sky-500"></span>' : ''}${extFor(s) ? '<span class="absolute bottom-0.5 left-1 text-[9px] font-bold text-violet-700">延</span>' : ''}${newCnt[s] ? `<span class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-red-500 text-white text-[10px] leading-4">${newCnt[s]}</span>` : ''}<span>${d}</span>${closed ? `<span class="text-[9px]">${changed ? '休（変更）' : '休'}${n ? ' ' + n + '人' : ''}</span>` : (n ? `<span class="mt-0.5 px-1.5 rounded-full bg-emerald-600 text-white text-[10px] leading-4">${n}人</span>` : (changed ? '<span class="text-[9px] text-amber-600">変更</span>' : ''))}${otCnt[s] ? `<span class="mt-0.5 px-1.5 rounded-full bg-violet-600 text-white text-[9px] leading-4">申請${otCnt[s]}</span>` : ''}</button>`;
       }
-      h += '</div><div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-500"><span><span class="inline-block w-3 h-3 rounded bg-red-100 border border-red-300 align-middle"></span> 休み</span><span><span class="inline-block w-1.5 h-1.5 rounded-full bg-sky-500 align-middle"></span> 営業時間や受付の設定を変えた日</span><span><span class="font-bold text-violet-700">延</span> 最終受付を延長・変更した日</span></div></div>';
+      h += '</div><div class="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[10px] text-gray-500"><span><span class="inline-block w-3 h-3 rounded bg-red-100 border border-red-300 align-middle"></span> 休み</span><span><span class="inline-block w-1.5 h-1.5 rounded-full bg-sky-500 align-middle"></span> 営業時間や受付の設定を変えた日</span><span><span class="font-bold text-violet-700">延</span> 最終受付を延長・変更した日</span><span><span class="px-1.5 rounded-full bg-violet-600 text-white text-[9px]">申請1</span> 未対応の時間外申請</span></div></div>';
       if (calMode === 'hol') { el.innerHTML = h + renderHolPanel(); return; }
       if (calMode === 'time') { el.innerHTML = h; return; }
       const dayRes = state.reservations.filter(r => r.date === calSelected);
@@ -4062,8 +4154,22 @@ function showTab(tabName) {
         let email = cleanEmail(w.querySelector('.pb-email').value);
         if (!email) { const kk0 = state.kartes[karteIndex(name, w.querySelector('.pb-phone').value.trim())]; if (kk0 && kk0.email) email = kk0.email; }
         if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { notify('メールアドレスの形を確認してください。（例：abc@example.com）'); return; }
+        let regName = name, regPhone = w.querySelector('.pb-phone').value.trim();
+        if (email) {
+          const kk = (state.kartes || []).find(k => k.email && String(k.email).trim().toLowerCase() === email.toLowerCase() && nameKey(k.name) === nameKey(name));
+          if (kk && (nameKey(kk.name) !== nameKey(name) || kk.name !== name || phoneKey(kk.phone) !== phoneKey(regPhone))) {
+            const ok = await askDialog({ title: 'カルテのお客様として登録しますか？', message: 'メールアドレスとお名前が、カルテの' + kk.name + ' 様と完全に一致しています。\n名前・電話番号・メールをカルテに合わせて登録します。', ok: '合わせて登録', cancel: '入力のまま' });
+            if (ok) {
+              regName = kk.name;
+              if (phoneKey(kk.phone)) regPhone = kk.phone;
+              else if (regPhone) { kk.phone = regPhone; saveKartes(); }
+              email = kk.email;
+              if (!kana && kk.kana) kana = kk.kana;
+            }
+          }
+        }
         const data = {
-          id: Math.floor(100000 + Math.random() * 900000), ref: newCode(), name, phone: w.querySelector('.pb-phone').value.trim(), email,
+          id: Math.floor(100000 + Math.random() * 900000), ref: newCode(), name: regName, phone: regPhone, email,
           date, time: t, menu: (menus || 'お電話でのご予約') + famTxt, note: w.querySelector('.pb-note').value.trim().slice(0, 300),
           dur, slots: keys, source: '電話', createdAt: Date.now()
         };
@@ -4071,7 +4177,7 @@ function showTab(tabName) {
         try { await bookWithKana(newCode(), data, keys); }
         catch (err) { console.error(err); notify('予約を入れられませんでした。その時間が埋まったか、通信エラーです。\n（' + errText(err) + '）'); return; }
         w.remove();
-        showToast('✅ 電話予約を入れました', `${date} ${t}〜 ${name} 様（${dur}分）`);
+        showToast('✅ 電話予約を入れました', `${date} ${t}〜 ${regName} 様（${dur}分）`);
       };
     }
 
@@ -4552,13 +4658,51 @@ function showTab(tabName) {
       const m = new Map();
       const get = (name, phone) => {
         const k = mgKeyOf(name, phone); if (!k) return null;
-        if (!m.has(k)) m.set(k, { key: k, name: '', phone: '', kartes: [], visits: 0, res: 0 });
+        if (!m.has(k)) m.set(k, { key: k, name: '', phone: '', kartes: [], visits: 0, res: 0, emails: new Set(), kana: '', lastVisit: '' });
         const g = m.get(k); if (!g.name && name) g.name = name; if (!g.phone && phone) g.phone = phone; return g;
       };
-      (state.kartes || []).forEach(k => { const g = get(k.name, k.phone); if (g) g.kartes.push(k); });
-      (state.visits || []).forEach(v => { const g = get(v.name, v.phone); if (g) g.visits++; });
-      (state.reservations || []).forEach(r => { const g = get(r.name, r.phone); if (g) g.res++; });
+      (state.kartes || []).forEach(k => { const g = get(k.name, k.phone); if (g) { g.kartes.push(k); if (k.email) g.emails.add(String(k.email).trim().toLowerCase()); if (!g.kana && k.kana) g.kana = k.kana; } });
+      (state.visits || []).forEach(v => { const g = get(v.name, v.phone); if (g) { g.visits++; if (v.date && v.date > g.lastVisit) g.lastVisit = v.date; } });
+      (state.reservations || []).forEach(r => { const g = get(r.name, r.phone); if (g) { g.res++; if (r.email) g.emails.add(String(r.email).trim().toLowerCase()); } });
       return [...m.values()];
+    }
+    function mgScore(g) {
+      const logs = g.kartes.reduce((n, k) => n + (k.logs || []).length, 0);
+      const memo = g.kartes.some(k => k.memo && k.memo.trim());
+      return logs * 3 + g.visits * 2 + g.res + (g.kartes.length ? 5 : 0) + (phoneKey(g.phone) ? 3 : 0) + (g.emails && g.emails.size ? 2 : 0) + (g.kana ? 1 : 0) + (memo ? 2 : 0);
+    }
+    function mgDetail(g) {
+      const logs = g.kartes.reduce((n, k) => n + (k.logs || []).length, 0);
+      const memo = g.kartes.some(k => k.memo && k.memo.trim());
+      return 'カルテ記録' + logs + '件・メモ' + (memo ? 'あり' : 'なし') + '／電話' + (g.phone ? 'あり' : 'なし') + '・メール' + (g.emails && g.emails.size ? 'あり' : 'なし') + '・ふりがな' + (g.kana ? 'あり' : 'なし') + '<br>来店' + g.visits + '回' + (g.lastVisit ? '（最終 ' + g.lastVisit.slice(5).replace('-', '/') + '）' : '') + '／予約' + g.res + '件';
+    }
+    function mgCandidates() {
+      const dismissed = (() => { try { return JSON.parse(localStorage.getItem('rhp_mg_dismissed') || '[]'); } catch (e) { return []; } })();
+      const groups = mgGroups().filter(g => g.emails && g.emails.size && nameKey(g.name));
+      const out = [];
+      for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) {
+        const a = groups[i], b = groups[j];
+        const shared = [...a.emails].find(e => b.emails.has(e));
+        if (!shared) continue;
+        const sameName = nameKey(a.name) === nameKey(b.name);
+        const pairKey = [a.key, b.key].sort().join('|');
+        if (dismissed.includes(pairKey)) continue;
+        out.push({ a, b, email: shared, pairKey, sameName });
+      }
+      return out;
+    }
+    function mgPickCandidate(k1, k2) {
+      mgSel.clear(); mgSel.add(k1); mgSel.add(k2);
+      adminTab('okyaku', true);
+      setTimeout(() => { openAdminCard('admin-merge-card'); renderMerge(); mgStart(); }, 60);
+    }
+    function mgDismissCandidate(pairKey) {
+      try {
+        const d = JSON.parse(localStorage.getItem('rhp_mg_dismissed') || '[]');
+        if (!d.includes(pairKey)) d.push(pairKey);
+        localStorage.setItem('rhp_mg_dismissed', JSON.stringify(d));
+      } catch (e) {}
+      renderAdminNotice();
     }
     function renderMerge() {
       const box = document.getElementById('mg-list'); if (!box) return;
@@ -4578,11 +4722,11 @@ function showTab(tabName) {
       const all = mgGroups().filter(g => mgSel.has(g.key));
       if (all.length < 2) { notify('統合するお客様を、2人以上チェックしてください。'); return; }
       if (all.length > 5) { notify('一度に統合できるのは5人までです。'); return; }
-      const sorted = all.slice().sort((a, b) => (phoneKey(b.phone) ? 1 : 0) - (phoneKey(a.phone) ? 1 : 0) || b.visits - a.visits);
+      const sorted = all.slice().sort((a, b) => mgScore(b) - mgScore(a));
       const w = openSheet(''), box = w.firstElementChild;
       box.innerHTML = `<div class="font-bold text-sm">どのお客様の名前・電話番号を残しますか？</div>
         <p class="text-xs text-gray-500">選ばなかったお客様のカルテ・来店履歴・写真・予約は、残すお客様にまとまります。</p>
-        <div class="space-y-2">${all.map(g => `<label class="flex items-start gap-2 p-3 border rounded-xl text-xs cursor-pointer"><input type="radio" name="mgmain" value="${esc(g.key)}" class="mt-0.5" ${g.key === sorted[0].key ? 'checked' : ''}><span class="min-w-0 break-words"><b>${esc(g.name)} 様</b><br>${esc(g.phone || '電話番号なし')}<br><span class="text-gray-500">カルテ${g.kartes.length ? 'あり' : 'なし'}・来店${g.visits}回・予約${g.res}件</span></span></label>`).join('')}</div>` + sheetButtons('次へ（確認画面）');
+        <div class="space-y-2">${all.map(g => `<label class="flex items-start gap-2 p-3 border rounded-xl text-xs cursor-pointer"><input type="radio" name="mgmain" value="${esc(g.key)}" class="mt-0.5" ${g.key === sorted[0].key ? 'checked' : ''}><span class="min-w-0 break-words"><b>${esc(g.name)} 様</b>${g.key === sorted[0].key ? ' <span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold">情報が多い方</span>' : ''}<br>${esc(g.phone || '電話番号なし')}<br><span class="text-gray-500">${mgDetail(g)}</span></span></label>`).join('')}</div>` + sheetButtons('次へ（確認画面）');
       box.querySelector('.sh-cancel').onclick = () => w.remove();
       box.querySelector('.sh-ok').onclick = async () => {
         const sel = box.querySelector('input[name=mgmain]:checked'); if (!sel) return;
@@ -4614,7 +4758,13 @@ function showTab(tabName) {
         main.kartes.slice(1).forEach(k => src.push(k));
         others.forEach(g => g.kartes.forEach(k => src.push(k)));
         let target = main.kartes[0];
-        if (!target && src.length) { target = { name: main.name, phone, memo: '', logs: [] }; state.kartes.push(target); }
+        const fillEmail = [...allG.flatMap(g => [...(g.emails || [])])][0] || '';
+        const fillKana = (allG.find(g => g.kana) || {}).kana || '';
+        if (!target && (src.length || fillEmail || fillKana)) { target = { name: main.name, phone, memo: '', logs: [] }; state.kartes.push(target); }
+        if (target) {
+          if (!target.email && fillEmail) target.email = fillEmail;
+          if (!target.kana && fillKana) target.kana = fillKana;
+        }
         if (target) {
           const memos = []; if (target.memo && target.memo.trim()) memos.push(target.memo.trim());
           let seq = 0;
@@ -5758,6 +5908,7 @@ return item.name + ' 様\n\nRHP hair designです。キャンセル待ちでご�
 function renderWaitlistAdmin() {
 const el = document.getElementById('waitlist-admin-list');
 if (!el) return;
+if (typeof renderAdminNotice === 'function') renderAdminNotice();
 const today = ymd(new Date());
 const occupiedByDate = {};
 Object.keys(state.slots || {}).forEach(key => {
@@ -6162,6 +6313,8 @@ else notify('メールを送れませんでした。（' + res + '）メール�
 function renderOvertimeAdmin() {
 const el = document.getElementById('overtime-admin-list');
 if (!el) return;
+if (typeof renderAdminNotice === 'function') renderAdminNotice();
+if (typeof renderAdminCalendar === 'function' && document.getElementById('admin-calendar')) { /* 申請バッジは次のカレンダー描画で反映 */ }
 renderOvertimeSettingsInputs();
 const today = ymd(new Date());
 const items = [...overtimeItems].sort((a, b) => {
