@@ -1361,7 +1361,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-q）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-r）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2939,6 +2939,12 @@ function showTab(tabName) {
     function jsq(v) { return esc(JSON.stringify(String(v == null ? '' : v))); }
     let calMonth = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     let calSelected = ymd(new Date());
+    let adminExtraRows = {}; // 管理画面の日表示で、最後の行から30分ずつ増やした空き行の数（日ごと）
+    function extendAdminRows(date, delta) {
+      const n = Math.max(0, (adminExtraRows[date] || 0) + delta);
+      if (n) adminExtraRows[date] = n; else delete adminExtraRows[date];
+      renderAdminCalendar();
+    }
     function askDialog({ title, message = '', input = false, initial = '', placeholder = '', ok = 'OK', single = false, cancel = 'やめる' }) {
       return new Promise(resolve => {
         const wrap = document.createElement('div');
@@ -3375,32 +3381,6 @@ function showTab(tabName) {
       delete state.lastExt.days[calSelected]; extUiDate = ''; saveLastExt();
       showToast('✅ 解除しました', calSelected + ' の最終受付は基本どおりに戻りました。');
     }
-    // その場で30分ずつ延ばすボタン用。押すたびに合計が増える（2回で+60分）
-    function extendLast30(date, delta) {
-      if (isClosedDay(date)) return;
-      const dayExt = (state.lastExt.days || {})[date];
-      const cur = extFor(date);
-      if (delta < 0 && !dayExt) return;
-      let mins = (cur ? (Number(cur.mins) || 0) : 0) + delta;
-      if (delta < 0 && mins <= 0) {
-        delete state.lastExt.days[date];
-        extUiDate = ''; saveLastExt();
-        showToast('✅ 延長を解除しました', date + ' の最終受付は基本どおりに戻りました。');
-        return;
-      }
-      const target = cur ? (cur.target || 'all') : 'all';
-      const fixed = (target !== 'all' && cur && cur.fixed) ? toHHMM(slotMin(cur.fixed) + delta) : null;
-      const one = cur ? !!cur.one : true;
-      state.lastExt.days[date] = { target, mins, fixed, one };
-      extUiDate = ''; saveLastExt();
-      const cutBase = baseLimitFor(date, 90, 'カット');
-      const ccBase = baseLimitFor(date, 180, 'カラー');
-      const hit = t => extMatch(state.lastExt.days[date], t === 'cut' ? 90 : 180, t === 'cut' ? 'カット' : 'カラー');
-      const parts = [];
-      if (cutBase != null) parts.push('カット系 ' + toHHMM(cutBase + (hit('cut') ? mins : 0)) + 'まで');
-      if (ccBase != null) parts.push('カット＋カラー等 ' + toHHMM(ccBase + (hit('cc') ? mins : 0)) + 'まで');
-      showToast('✅ 最終受付を' + (delta > 0 ? '+' : '') + delta + '分しました', date + ' は基本より合計' + (mins >= 0 ? '+' : '') + mins + '分（' + extTargetLabel(target) + (fixed ? '・開始固定 ' + fixed : '') + '）' + (parts.length ? '／' + parts.join('・') : '') + (one ? '。延長枠に1件入ったら閉じます。' : '。'));
-    }
     function renderLastExtPanel(date) {
       if (isClosedDay(date)) return '';
       if (extUiDate !== date) {
@@ -3574,7 +3554,10 @@ function showTab(tabName) {
       // 閉店をオーバーする予約・消し込みは、その分だけ時間の行を延長して最後まで表示する
       const occupiedTimes = Object.keys(state.slots).filter(k => k.indexOf(calSelected + '_') === 0 && state.slots[k]).map(k => { const x = k.split('_')[1]; return x.slice(0, 2) + ':' + x.slice(2); });
       const coveredResTimes = dayRes.flatMap(r => coveredTimes(r.time, Number(r.dur) || 90));
-      const times = [...new Set([...(closedNow ? [] : dayTimes(calSelected)), ...dayRes.map(r => r.time), ...blockTimes, ...occupiedTimes, ...coveredResTimes])].sort();
+      const baseTimes = [...new Set([...(closedNow ? [] : dayTimes(calSelected)), ...dayRes.map(r => r.time), ...blockTimes, ...occupiedTimes, ...coveredResTimes])].sort();
+      const extraRowCount = closedNow ? 0 : (adminExtraRows[calSelected] || 0);
+      const extraTimes = (extraRowCount && baseTimes.length) ? Array.from({ length: extraRowCount }, (_, i) => toHHMM(slotMin(baseTimes[baseTimes.length - 1]) + 30 * (i + 1))) : [];
+      const times = [...new Set([...baseTimes, ...extraTimes])].sort();
       const row = (t, inner, cls) => `<div class="flex gap-2 items-start text-xs p-2.5 rounded-xl border ${cls}"><div class="font-bold w-12 shrink-0 pt-1">${esc(t)}</div>${inner}</div>`;
       const btn = (cls, onclick, label) => `<button type="button" onclick="${onclick}" class="shrink-0 px-2.5 py-1.5 font-bold rounded-lg cursor-pointer ${cls}">${label}</button>`;
       const ruleNote = (() => { const p = []; const lm = dayOpt(calSelected, 'lm'), fm = dayOpt(calSelected, 'fm'); if (lm === 'on') p.push('最終予約時刻：この日だけ使う（閉店 ' + (dayOpt(calSelected, 'ca') || '') + '）'); if (lm === 'off') p.push('最終予約時刻：この日だけ使わない'); if (fm === 'on') p.push('空き絞り込み：この日だけオン'); if (fm === 'off') p.push('空き絞り込み：この日だけオフ'); return p.length ? `<p class="text-[11px] text-slate-700 mb-1">${esc(p.join('／'))}</p>` : ''; })();
@@ -3587,7 +3570,7 @@ function showTab(tabName) {
         if (v === 'BLOCK') { const rid = blockRid(calSelected, t), done = visitFor(rid); return row(t, `<div class="flex-1 min-w-0 break-words pt-1 text-slate-700 cursor-pointer" onclick="openBlockCheckout('${calSelected}','${t}')">🚫 <b>消し込み済み</b> ${done ? '<span class="text-[10px] font-normal px-1.5 py-0.5 rounded bg-emerald-600 text-white">会計済</span> ' : ''}${esc(state.blockMemos[k] || state.blocks[k] || '')}</div><div class="flex flex-col gap-1.5 shrink-0">` + btn('bg-amber-500 text-slate-900', `openBlockCheckout('${calSelected}','${t}')`, '会計') + btn('bg-sky-100 text-sky-800', `openBlockKarte('${calSelected}','${t}')`, 'カルテ') + btn('bg-emerald-600 text-white', `convertBlock('${calSelected}','${t}')`, '予約に変更') + btn('bg-violet-100 text-violet-800', `adjustTimeBlock('${calSelected}','${t}')`, '時間調整') + '<div class="flex gap-1.5">' + btn('bg-violet-50 text-violet-800 flex-1', `nudgeBlock('${calSelected}','${t}',-30)`, '−30分') + btn('bg-violet-50 text-violet-800 flex-1', `nudgeBlock('${calSelected}','${t}',30)`, '＋30分') + '</div>' + btn('bg-gray-200 text-gray-700', `unblockSlot('${calSelected}','${t}')`, '解除') + '</div>', 'blk-row'); }
         if (v) return row(t, '<div class="flex-1 pt-1">↑ ご予約の施術中</div>', 'run-row');
         return row(t, '<div class="flex-1 pt-1 text-gray-400">空き</div><div class="flex gap-1.5 shrink-0">' + btn('bg-amber-500 text-slate-900', `addPhoneBooking('${calSelected}','${t}')`, '予約を入れる') + btn('bg-slate-800 text-white', `blockSlot('${calSelected}','${t}')`, '消し込み') + '</div>', 'bg-white text-gray-500');
-      }).join('') + '</div>' + (closedNow ? '' : (() => { const curExt = extFor(calSelected); const dayExt = (state.lastExt.days || {})[calSelected]; const curMins = curExt ? (Number(curExt.mins) || 0) : 0; return '<div class="mt-3 space-y-2"><p class="text-[11px] font-bold text-violet-800">この日の最終受付：' + esc(extDesc(curExt)) + '</p><button type="button" onclick="extendLast30(' + jsq(calSelected) + ',30)" class="w-full py-3.5 bg-violet-600 text-white font-bold rounded-2xl text-sm cursor-pointer">最終受付を30分延長する' + (curMins > 0 ? '（現在 +' + curMins + '分）' : '') + '</button>' + (dayExt ? '<div class="flex gap-2"><button type="button" onclick="extendLast30(' + jsq(calSelected) + ',-30)" class="flex-1 py-2.5 bg-white border border-violet-300 text-violet-800 font-bold rounded-2xl text-xs cursor-pointer">30分戻す</button><button type="button" onclick="clearLastExtDay()" class="flex-1 py-2.5 bg-white border border-gray-300 text-gray-700 font-bold rounded-2xl text-xs cursor-pointer">延長を解除</button></div>' : '') + '<button type="button" onclick="document.getElementById(\'last-ext-panel\')?.scrollIntoView({behavior:\'smooth\',block:\'start\'})" class="w-full py-2 text-violet-700 font-bold text-[11px] cursor-pointer">対象メニューなどを細かく設定する</button></div>'; })()) + '</div>';
+      }).join('') + '</div>' + (closedNow ? '' : '<div class="mt-3 space-y-2"><button type="button" onclick="extendAdminRows(' + jsq(calSelected) + ',1)" class="w-full py-3.5 bg-violet-600 text-white font-bold rounded-2xl text-sm cursor-pointer">枠を30分延長する</button>' + (extraRowCount ? '<div class="flex items-center gap-2"><p class="flex-1 text-[11px] font-bold text-violet-800">' + esc(times[times.length - 1]) + 'まで表示中（+' + (extraRowCount * 30) + '分）</p><button type="button" onclick="extendAdminRows(' + jsq(calSelected) + ',-1)" class="px-4 py-2.5 bg-white border border-violet-300 text-violet-800 font-bold rounded-2xl text-xs cursor-pointer">枠を30分戻す</button></div>' : '') + '</div>') + '</div>';
       el.innerHTML = h;
     }
 
