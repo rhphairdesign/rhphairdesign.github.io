@@ -1361,7 +1361,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-h）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-i）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -4904,6 +4904,8 @@ function showTab(tabName) {
     let visitsSplitReady = false;   // 年分割が完了し、年キーだけが正の状態か
     let visitsMigrating = false;
     let visitsMigToastShown = false;
+    let visitsMigError = '';        // 直近の移行失敗の理由（容量メーターに表示）
+    let visitsMigErrorShownFor = ''; // 同じ失敗の通知を繰り返さないための記録
     let visitsPendingYears = null;  // 移行中に編集された年（移行完了後に書き直す）
     function visitYearKey(y) { return 'rhp_visits_' + y + '_nocoup'; }
     function visitYearOf(v) {
@@ -4950,8 +4952,13 @@ function showTab(tabName) {
       cloud.set('rhp_visits_index_nocoup', visitsIndexValue(allYears));
       visitsSplitReady = true;
     }
-    async function migrateVisitsToYears(merged, legacyCount) {
-      if (visitsMigrating) return;
+    async function migrateVisitsToYears(merged, legacyCount, opts) {
+      const manual = !!(opts && opts.manual);
+      if (visitsMigrating) return { ok: false, error: '移行中です' };
+      if (cloud.isAdmin && !cloud.isAdmin()) {
+        if (manual) notify('管理者ログインが必要です。');
+        return { ok: false, error: '管理者ログインが必要です' };
+      }
       visitsMigrating = true;
       try {
         const groups = groupVisitsByYear(merged);
@@ -4962,24 +4969,39 @@ function showTab(tabName) {
         years.forEach(y => { entries[visitYearKey(y)] = JSON.stringify(groups[y]); });
         entries['rhp_visits_index_nocoup'] = visitsIndexValue(years);
         const stale = cachedVisitYears().filter(y => !groups[y]).map(visitYearKey);
+        if (!cloud.saveBatchAdmin && !cloud.save) throw new Error('保存の準備ができていません（通信を確認して開き直してください）');
+        let batchErr = null;
         if (cloud.saveBatchAdmin) {
-          await cloud.saveBatchAdmin(entries, stale); // 一括書き込み（全部成功か、全部なし）
-        } else if (cloud.save) {
+          try { await cloud.saveBatchAdmin(entries, stale); } // 一括書き込み（全部成功か、全部なし）
+          catch (e) { batchErr = e; console.error('来店履歴の年分割: 一括書き込みに失敗、単体保存で再試行します', e); }
+        }
+        if (batchErr || !cloud.saveBatchAdmin) {
+          // フォールバック: 年キーを先に、索引は最後に単体保存する。
+          // 途中で失敗しても索引が無い間は旧キー＋年キーを合体して読むので、二重計上にならない。
+          if (!cloud.save) throw batchErr;
           for (const y of years) await cloud.save(visitYearKey(y), entries[visitYearKey(y)]);
           await cloud.save('rhp_visits_index_nocoup', entries['rhp_visits_index_nocoup']); // 索引は最後
-        } else {
-          return; // 保存の準備ができていない。次回の読み込みで再試行する
         }
         Object.entries(entries).forEach(([k, v]) => { cloud.cache[k] = v; });
         stale.forEach(k => { delete cloud.cache[k]; });
         visitsSplitReady = true;
-        if (legacyCount > 0 && !visitsMigToastShown) {
+        visitsMigError = '';
+        if ((legacyCount > 0 && !visitsMigToastShown) || manual) {
           visitsMigToastShown = true;
           showToast('来店履歴を年ごとに分けました', '全' + merged.length + '件を' + (years.length ? years[0] + '年〜' + years[years.length - 1] + '年' : '') + 'に分割して保存しました。見え方は今までどおりです。');
         }
+        if (typeof renderCapacityMeter === 'function') renderCapacityMeter();
+        return { ok: true };
       } catch (e) {
         console.error('来店履歴の年分割に失敗しました（旧データが正のままです）', e);
         visitsSplitReady = false;
+        visitsMigError = errText(e);
+        if (manual || visitsMigErrorShownFor !== visitsMigError) {
+          visitsMigErrorShownFor = visitsMigError;
+          showToast('⚠️ 来店履歴の年分割ができませんでした', '旧データのまま使えます。理由：（' + visitsMigError + '）\nデータタブの「保存データの容量」から再試行できます。');
+        }
+        if (typeof renderCapacityMeter === 'function') renderCapacityMeter();
+        return { ok: false, error: visitsMigError };
       } finally {
         visitsMigrating = false;
         if (visitsPendingYears && visitsPendingYears.size) {
@@ -4988,6 +5010,14 @@ function showTab(tabName) {
         }
       }
     }
+    // 容量メーターの「年分割を再試行」ボタン用
+    window.retryVisitsMigration = async function (btn) {
+      if (visitsSplitReady) { showToast('来店履歴は年分割済みです', '追加の作業はありません。'); return; }
+      if (btn) { btn.disabled = true; btn.textContent = '移行中…'; }
+      const legacy = parseVisitArr(cloud.get('rhp_visits_nocoup'));
+      const r = await migrateVisitsToYears((state.visits || []).slice(), legacy ? legacy.length : 0, { manual: true });
+      if (!r.ok && btn) { btn.disabled = false; btn.textContent = '年分割を再試行する'; }
+    };
     function loadVisits() {
       if (visitsMigrating) return; // 移行中は今の state.visits を上書きしない
       const idx = (() => { try { const v = cloud.get('rhp_visits_index_nocoup'); const o = v ? JSON.parse(v) : null; return o && typeof o === 'object' ? o : null; } catch (e) { return null; } })();
@@ -4996,7 +5026,8 @@ function showTab(tabName) {
       if (idx && idx.migrated) {
         // 分割完了後：年キーだけが正（旧キーは控えなので読まない）
         const list = [];
-        years.forEach(y => { (parseVisitArr(cloud.get(visitYearKey(y))) || []).forEach(v => list.push({ ...v, __fromYear: y })); });
+        const idxYears = Array.isArray(idx.years) && idx.years.length ? idx.years.map(String) : years;
+        idxYears.forEach(y => { (parseVisitArr(cloud.get(visitYearKey(y))) || []).forEach(v => list.push({ ...v, __fromYear: y })); });
         state.visits = dedupeVisits(list);
         visitsSplitReady = true;
         return;
@@ -5341,7 +5372,7 @@ const vMax = vPerYear.reduce((a, b) => (!a || b.kb > a.kb ? b : a), null);
 const vDetail = vPerYear.length ? '内訳：' + vPerYear.map(x => x.y + '年 ' + x.n + '件・' + x.kb.toFixed(1) + 'KB').join('／') : '';
 const visitItem = visitsSplitReady
 ? { label: '来店履歴（会計）', warnLabel: '来店履歴（最大の年）', countLabel: '全' + (state.visits || []).length + '件' + (vMax ? '・最大は' + vMax.y + '年' : ''), raw: vMax ? vMax.raw : '[]', detail: vDetail }
-: { label: '来店履歴（会計）', warnLabel: '来店履歴', countLabel: (state.visits || []).length + '件（年分割前）', raw: rawOf('rhp_visits_nocoup', state.visits), detail: '' };
+: { label: '来店履歴（会計）', warnLabel: '来店履歴', countLabel: (state.visits || []).length + '件（年分割前）', raw: rawOf('rhp_visits_nocoup', state.visits), detail: visitsMigError ? '年分割に失敗しています。理由：（' + visitsMigError + '）旧データのまま使えます。' : '', action: '<button type="button" onclick="retryVisitsMigration(this)" class="mt-1 px-3 py-1.5 rounded-lg bg-amber-600 text-white text-xs font-bold cursor-pointer">年分割を再試行する</button>' };
 return [
 { label: 'カルテ', countLabel: (state.kartes || []).length + '人', raw: rawOf('rhp_kartes_nocoup', state.kartes) },
 visitItem,
@@ -5368,7 +5399,7 @@ const el = document.getElementById('cap-meter');
 if (!el) return;
 const items = capItems();
 const warns = items.map(capWarningText).filter(Boolean);
-el.innerHTML = items.map(it => capRowHtml(it.label, it.countLabel, it.raw) + (it.detail ? '<p class="text-[11px] text-gray-500 -mt-1">' + esc(it.detail) + '</p>' : '')).join('')
+el.innerHTML = items.map(it => capRowHtml(it.label, it.countLabel, it.raw) + (it.detail ? '<p class="text-[11px] ' + (it.action ? 'text-red-600 font-bold' : 'text-gray-500') + ' -mt-1">' + esc(it.detail) + '</p>' : '') + (it.action || '')).join('')
 + (warns.length ? '<div class="p-3 rounded-xl text-xs font-bold ' + (items.some(it => it.kb > 800) ? 'bg-red-50 border border-red-300 text-red-700' : 'bg-amber-50 border border-amber-300 text-amber-800') + '">' + warns.map(w => '<p>' + esc(w) + '</p>').join('') + '</div>' : '');
 maybeCapacityToast(items);
 }
