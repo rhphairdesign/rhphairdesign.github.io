@@ -932,8 +932,10 @@
             <input type="text" inputmode="email" autocomplete="email" autocapitalize="none" autocorrect="off" spellcheck="false" id="ot-email" required placeholder="example@email.com" onblur="this.value = cleanEmail(this.value)" class="w-full p-3 border rounded-xl text-sm bg-gray-50">
           </div>
           <div>
-            <label class="block text-xs font-bold text-gray-700 mb-1">希望日（明日以降）</label>
-            <input type="date" id="ot-date" required class="w-full p-3 border rounded-xl text-sm bg-gray-50">
+            <label class="block text-xs font-bold text-gray-700 mb-1">希望日（明日以降・営業日のみ）</label>
+            <input type="hidden" id="ot-date" value="">
+            <div id="ot-calendar" class="border rounded-2xl p-3 bg-gray-50"></div>
+            <p id="ot-date-label" class="text-xs font-bold text-violet-800 mt-2">希望日を選んでください</p>
           </div>
           <div>
             <label class="block text-xs font-bold text-gray-700 mb-1">何時以降なら大丈夫ですか</label>
@@ -953,6 +955,7 @@
             <p>・申請しただけではご予約は確定しません。お店が承認し、ご連絡した時点で確定します。</p>
             <p>・その日の予約状況により、お受けできない場合があります。</p>
             <p>・開始時刻は、ご希望の時刻以降でお店が調整してご連絡します。</p>
+            <p>・開始時刻には上限があり、メニューにより異なります（終了は22:30までです）。</p>
             <p>・メニュー料金とは別に時間外料金がかかります（合計は上の表示どおりです）。</p>
             <p>・受付は希望日の前日までです。承認のご連絡が届くまでは、ご来店の予定を確定しないでください。</p>
           </div>
@@ -1350,7 +1353,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-c）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-e）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -5432,7 +5435,6 @@ if (!from ||!to || from > to) return fail('希望日の開始と終了をご確�
 if (to < ymd(new Date())) return fail('希望日が過去になっています。');
 if (daysUntilDate(to, from) > 120) return fail('希望期間は120日以内でお願いします。');
 if (!menu) return fail('希望メニューを選んでください。');
-if (!document.getElementById('ot-agree')?.checked) return fail('注意事項をご確認のうえ、チェックを入れてください。');
 if (!cloud.waitAdd) return fail('登録の準備ができていません。少し待ってからもう一度お試しください。');
 const id = 'wl' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const data = { name, phone, email, from, to, band, lead, menuName: menu.name, menuTime: effectiveMenuDur(menu), note, createdAt: Date.now(), notifiedAt: null};
@@ -5604,6 +5606,84 @@ return feeOver;
 }
 function overtimeTomorrowYmd() { return addDaysYmd(ymd(new Date()), 1); }
 function overtimeDateOk(dateStr) { return !!dateStr && dateStr >= overtimeTomorrowYmd(); }
+function overtimeLatestStartMin(dur) { return Math.floor((1350 - (Number(dur) || 0)) / 30) * 30; }
+function overtimeMaxYmd() { const t = new Date(); return ymd(new Date(t.getFullYear(), t.getMonth() + 1, t.getDate())); }
+function overtimeDateSelectable(dateStr) { return overtimeDateOk(dateStr) && dateStr <= overtimeMaxYmd() && !isClosedDay(dateStr); }
+let otCalMonth = null;
+let otSelectedDate = '';
+function otMonthStart(d) { return new Date(d.getFullYear(), d.getMonth(), 1); }
+function renderOvertimeCalendar() {
+const el = document.getElementById('ot-calendar');
+if (!el) return;
+const today = new Date();
+const minMonth = otMonthStart(today);
+const maxMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+if (!otCalMonth) otCalMonth = otMonthStart(new Date(overtimeTomorrowYmd() + 'T00:00:00'));
+if (otCalMonth < minMonth) otCalMonth = minMonth;
+if (otCalMonth > maxMonth) otCalMonth = maxMonth;
+if (otSelectedDate && !overtimeDateSelectable(otSelectedDate)) otSelectedDate = '';
+const hidden = document.getElementById('ot-date');
+if (hidden) hidden.value = otSelectedDate;
+const y = otCalMonth.getFullYear(), m = otCalMonth.getMonth();
+const first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
+const prevOff = otCalMonth <= minMonth, nextOff = otCalMonth >= maxMonth;
+let h = '<div class="flex items-center justify-between mb-2">'
++ '<button type="button" onclick="moveOvertimeMonth(-1)" ' + (prevOff ? 'disabled ' : '') + 'class="w-10 h-10 rounded-xl font-bold ' + (prevOff ? 'bg-gray-100 text-gray-300 cursor-not-allowed' : 'bg-white border cursor-pointer') + '">‹</button>'
++ '<div class="font-bold text-sm text-gray-800">' + y + '年' + (m + 1) + '月</div>'
++ '<button type="button" onclick="moveOvertimeMonth(1)" ' + (nextOff ? 'disabled ' : '') + 'class="w-10 h-10 rounded-xl font-bold ' + (nextOff ? 'bg-gray-100 text-gray-300 cursor-not-allowed' : 'bg-white border cursor-pointer') + '">›</button></div>'
++ '<div class="grid grid-cols-7 text-center text-[10px] font-bold text-gray-500 mb-1">' + ['日', '月', '火', '水', '木', '金', '土'].map((w, i) => '<div class="' + (i === 0 ? 'text-red-500' : i === 6 ? 'text-blue-500' : '') + '">' + w + '</div>').join('') + '</div>'
++ '<div class="grid grid-cols-7 gap-1">';
+for (let i = 0; i < first; i++) h += '<div></div>';
+for (let d = 1; d <= days; d++) {
+const dt = new Date(y, m, d), ds = ymd(dt), dow = dt.getDay();
+const closed = isClosedDay(ds);
+const selectable = overtimeDateSelectable(ds);
+const selected = ds === otSelectedDate;
+if (selectable) {
+h += '<button type="button" onclick="selectOvertimeDate(\'' + ds + '\')" aria-pressed="' + selected + '" class="h-12 border rounded-xl text-xs font-bold flex flex-col items-center justify-center cursor-pointer ' + (selected ? 'bg-violet-600 border-violet-600 text-white' : 'bg-white ' + (dow === 0 ? 'text-red-500' : dow === 6 ? 'text-blue-500' : 'text-gray-800')) + '"><span>' + d + '</span>' + (selected ? '<span class="text-[9px]">選択中</span>' : '') + '</button>';
+} else {
+h += '<button type="button" disabled class="h-12 border rounded-xl text-xs font-bold flex flex-col items-center justify-center cursor-not-allowed ' + (closed ? 'bg-red-100 border-red-300 text-red-400' : 'bg-gray-100 text-gray-300') + '"><span>' + d + '</span>' + (closed ? '<span class="text-[9px]">休</span>' : '') + '</button>';
+}
+}
+h += '</div>';
+el.innerHTML = h;
+const label = document.getElementById('ot-date-label');
+if (label) {
+if (otSelectedDate) {
+const dt = new Date(otSelectedDate + 'T00:00:00');
+label.textContent = (dt.getMonth() + 1) + '月' + dt.getDate() + '日（' + '日月火水木金土'[dt.getDay()] + '）を選択中';
+} else label.textContent = '希望日を選んでください';
+}
+}
+function selectOvertimeDate(dateStr) {
+if (!overtimeDateSelectable(dateStr)) return;
+otSelectedDate = dateStr;
+renderOvertimeCalendar();
+}
+function moveOvertimeMonth(n) {
+const today = new Date();
+const minMonth = otMonthStart(today);
+const maxMonth = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+if (!otCalMonth) otCalMonth = otMonthStart(new Date(overtimeTomorrowYmd() + 'T00:00:00'));
+const next = new Date(otCalMonth.getFullYear(), otCalMonth.getMonth() + n, 1);
+if (next < minMonth || next > maxMonth) return;
+otCalMonth = next;
+renderOvertimeCalendar();
+}
+function renderOvertimeAfterOptions() {
+const afterEl = document.getElementById('ot-after');
+if (!afterEl) return;
+const menu = overtimeSelectedMenu();
+const dur = menu ? effectiveMenuDur(menu) : 90;
+const latest = overtimeLatestStartMin(dur);
+const start = Math.min(960, latest);
+const cur = /^\d{2}:\d{2}$/.test(afterEl.value || '') ? slotMin(afterEl.value) : 1140;
+const selected = Math.max(start, Math.min(cur, latest));
+let opts = '';
+for (let m = start; m <= latest; m += 30) opts += '<option value="' + toHHMM(m) + '"' + (m === selected ? ' selected' : '') + '>' + toHHMM(m) + '以降</option>';
+afterEl.innerHTML = opts;
+afterEl.value = toHHMM(selected);
+}
 function toggleOvertimeForm() {
 const body = document.getElementById('overtime-body');
 const btn = document.getElementById('overtime-toggle');
@@ -5613,14 +5693,7 @@ if (btn) { btn.setAttribute('aria-expanded', open ? 'true' : 'false'); btn.textC
 if (open) { applySavedCustomer(); renderOvertimeFormOptions(); }
 }
 function renderOvertimeFormOptions() {
-const dateEl = document.getElementById('ot-date');
-if (dateEl) { dateEl.min = overtimeTomorrowYmd(); if (!dateEl.value || dateEl.value < dateEl.min) dateEl.value = dateEl.min; }
-const afterEl = document.getElementById('ot-after');
-if (afterEl && !afterEl.options.length) {
-let opts = '';
-for (let m = 960; m <= 1260; m += 30) opts += '<option value="' + toHHMM(m) + '"' + (m === 1140 ? ' selected' : '') + '>' + toHHMM(m) + '以降</option>';
-afterEl.innerHTML = opts;
-}
+renderOvertimeCalendar();
 const menuEl = document.getElementById('ot-menu');
 if (menuEl) {
 const cur = menuEl.value;
@@ -5638,11 +5711,12 @@ function updateOvertimePrice() {
 const note = document.getElementById('ot-price-note');
 if (!note) return;
 const menu = overtimeSelectedMenu();
-if (!menu) { note.textContent = ''; return; }
+if (!menu) { note.textContent = ''; renderOvertimeAfterOptions(); return; }
 const dur = effectiveMenuDur(menu);
 const fee = overtimeFeeFor(dur);
 const price = Number(menu.price) || 0;
-note.textContent = 'メニュー料金 ¥' + price.toLocaleString() + ' ＋ 時間外料金 ¥' + fee.toLocaleString() + ' ＝ 合計 ¥' + (price + fee).toLocaleString() + '（約' + dur + '分）';
+renderOvertimeAfterOptions();
+note.textContent = 'メニュー料金 ¥' + price.toLocaleString() + ' ＋ 時間外料金 ¥' + fee.toLocaleString() + ' ＝ 合計 ¥' + (price + fee).toLocaleString() + '（約' + dur + '分）／このメニューの開始は' + toHHMM(overtimeLatestStartMin(dur)) + 'までです';
 }
 async function submitOvertime(e) {
 e.preventDefault();
@@ -5658,9 +5732,12 @@ const note = document.getElementById('ot-note').value.trim();
 const fail = msg => { if (st) { st.textContent = '⚠️ ' + msg; st.className = 'text-xs font-bold text-red-600'; } };
 if (!name || !phone) return fail('お名前とお電話番号を入れてください。');
 if (!email.includes('@')) return fail('メールアドレスをご確認ください。');
-if (!overtimeDateOk(date)) return fail('希望日は明日以降でお願いします（受付は前日までです）。');
+if (!overtimeDateOk(date)) return fail('希望日をカレンダーから選んでください（明日以降・前日まで受付です）。');
+if (isClosedDay(date)) return fail('その日は定休日のため選べません。別の日を選んでください。');
 if (!/^\d{2}:\d{2}$/.test(after || '')) return fail('何時以降か選んでください。');
 if (!menu) return fail('希望メニューを選んでください。');
+if (slotMin(after) > overtimeLatestStartMin(effectiveMenuDur(menu))) return fail('このメニューの開始は' + toHHMM(overtimeLatestStartMin(effectiveMenuDur(menu))) + 'までです。時刻を選び直してください。');
+if (!document.getElementById('ot-agree')?.checked) return fail('注意事項をご確認のうえ、チェックを入れてください。');
 if (!cloud.overtimeAdd) return fail('申請の準備ができていません。少し待ってからもう一度お試しください。');
 const dur = effectiveMenuDur(menu);
 const fee = overtimeFeeFor(dur);
@@ -5672,6 +5749,7 @@ try {
 await cloud.overtimeAdd(id, data);
 saveCustomerInfo(name, phone, email);
 document.getElementById('overtime-form').reset();
+otSelectedDate = '';
 renderOvertimeFormOptions();
 applySavedCustomer(true);
 if (st) { st.textContent = '✅ 時間外予約を申請しました。お店が承認したらご連絡します（合計 ¥' + (price + fee).toLocaleString() + '）。'; st.className = 'text-xs font-bold text-emerald-700'; }
@@ -5805,7 +5883,9 @@ const input = el.querySelector('.ot-start[data-id="' + id + '"]');
 const start = input ? input.value : '';
 if (!/^\d{2}:\d{2}$/.test(start || '')) { notify('開始時刻を入れてください。'); return; }
 const dur = Math.max(30, Number(item.menuTime) || 90);
-if (!(await askDialog({ title: '承認して予約登録しますか？', message: item.name + ' 様／' + item.date + ' ' + start + '開始／' + item.menuName + '（時間外）／合計 ¥' + (Number(item.totalPrice) || 0).toLocaleString(), ok: '承認する' }))) return;
+const latestStart = overtimeLatestStartMin(dur);
+const overWarn = slotMin(start) > latestStart ? '\n\n⚠️ 開始時刻が上限（' + toHHMM(latestStart) + '開始・22:30終了）を超えています。終了は' + toHHMM(slotMin(start) + dur) + 'になります。このまま承認しますか？' : '';
+if (!(await askDialog({ title: '承認して予約登録しますか？', message: item.name + ' 様／' + item.date + ' ' + start + '開始／' + item.menuName + '（時間外）／合計 ¥' + (Number(item.totalPrice) || 0).toLocaleString() + overWarn, ok: '承認する' }))) return;
 if (!isSlotFree(item.date, start, dur)) { notify('その時間帯には、すでに予約か消し込みが入っています。開始時刻を変えてください。'); return; }
 const keys = coveredTimes(start, dur).map(x => slotKey(item.date, x));
 const kana = kanaFor(item.name, item.phone);
