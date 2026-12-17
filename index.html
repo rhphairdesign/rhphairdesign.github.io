@@ -1385,7 +1385,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-z）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-ab）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1977,7 +1977,7 @@ function renderAdminNotice() {
       const m = key.match(/^(\d{4}-\d{2}-\d{2})_(\d{2})(\d{2})$/);
       if (m) (occupiedByDate[m[1]] = occupiedByDate[m[1]] || []).push((+m[2]) * 60 + (+m[3]));
     });
-    const waitActive = (typeof waitItems !== 'undefined' ? waitItems : []).filter(i => i.to >= today);
+    const waitActive = (typeof waitItems !== 'undefined' ? waitItems : []).filter(i => i.to >= today && i.status !== 'cancelled' && !i.notifiedAt && !i.seenAt);
     const waitHit = waitActive.filter(i => !i.notifiedAt && typeof waitCandidates === 'function' && waitCandidates(i, occupiedByDate).pri.length);
     if (waitActive.length) rows.push({ cls: waitHit.length ? 'bg-emerald-50 border-emerald-400 text-emerald-900' : 'bg-amber-50 border-amber-400 text-amber-900', label: '⏳ キャンセル待ち', text: waitActive.length + '件' + (waitHit.length ? '（空き候補あり ' + waitHit.length + '件）' : ''), go: "gotoAdminCard('admin-wait-card')" });
   } catch (e) { console.warn(e); }
@@ -5839,7 +5839,7 @@ async function doCancelWaitlist(id) {
 if (!/^wl[a-z0-9]{6,24}$/.test(id || '')) { notify('受付コードをご確認ください。'); return false; }
 if (!(await askDialog({ title: 'キャンセル待ちを取り消しますか？', message: 'この登録を取り消します。空きが出てもご連絡しなくなります。', ok: '取り消す' }))) return false;
 try {
-await cloud.waitDel(id);
+await cloud.waitUpdate(id, { status: 'cancelled', cancelledAt: Date.now() });
 try { fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'waitlistCancelled', id }) }).catch(() => {}); } catch (err) {}
 try { localStorage.removeItem('rhp_wl_last_submit'); localStorage.removeItem('rhp_wl_last_id'); } catch (err) {}
 notify('キャンセル待ちを取り消しました。');
@@ -5982,7 +5982,7 @@ function renderWaitlistAdmin() {
 const el = document.getElementById('waitlist-admin-list');
 if (!el) return;
 const wlBadge = document.getElementById('wl-card-badge');
-if (wlBadge) { const n = waitItems.filter(i => i.to >= ymd(new Date())).length; wlBadge.innerHTML = n ? ' <span class="px-2 py-0.5 rounded-full bg-amber-500 text-slate-900 text-xs">' + n + '</span>' : ''; }
+if (wlBadge) { const n = waitItems.filter(i => i.to >= ymd(new Date()) && i.status !== 'cancelled' && !i.notifiedAt && !i.seenAt).length; wlBadge.innerHTML = n ? ' <span class="px-2 py-0.5 rounded-full bg-amber-500 text-slate-900 text-xs">' + n + '</span>' : ''; }
 if (typeof renderAdminNotice === 'function') renderAdminNotice();
 const today = ymd(new Date());
 const occupiedByDate = {};
@@ -6010,24 +6010,33 @@ return '<div class="flex items-center gap-2 flex-wrap p-2 bg-white border rounde
 '<button type="button" class="wl-act px-2.5 py-1.5 bg-amber-500 text-slate-900 font-bold rounded-lg text-[11px] cursor-pointer" data-act="copy" data-key="' + esc(key) + '">文面をコピー</button>' +
 '<button type="button" class="wl-act px-2.5 py-1.5 bg-emerald-600 text-white font-bold rounded-lg text-[11px] cursor-pointer" data-act="notified" data-id="' + esc(item.id) + '" data-key="' + esc(key) + '">通知済みにする</button></div>';
 };
-const activeItems = items.filter(i => i.to >= today);
+const activeItems = items.filter(i => i.to >= today && i.status !== 'cancelled' && !i.notifiedAt && !i.seenAt);
 const hitCount = activeItems.filter(i => !i.notifiedAt && waitCandidates(i, occupiedByDate).pri.length).length;
 const latestCreated = activeItems.reduce((mx, i) => Math.max(mx, Number(i.createdAt) || 0), 0);
 const summary = activeItems.length ? '<div class="p-3 bg-amber-500 text-slate-900 rounded-xl text-xs font-bold">キャンセル待ち ' + activeItems.length + '件' + (hitCount ? '／空き候補あり ' + hitCount + '件' : '') + (latestCreated ? '／最新登録 ' + esc(new Date(latestCreated).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : '') + '</div>' : '';
+const dupCount = {};
+items.filter(i => i.to >= today && i.status !== 'cancelled').forEach(i => { const k = String(i.phone || '').replace(/[^0-9]/g, '') + '|' + i.from + '|' + i.to + '|' + (i.menuName || ''); dupCount[k] = (dupCount[k] || 0) + 1; });
 el.innerHTML = warn + summary + items.map(item => {
 const expired = item.to < today;
-const cands = expired? { pri: [], later: []}: waitCandidates(item, occupiedByDate);
+const cancelled = item.status === 'cancelled';
+const dupKey = String(item.phone || '').replace(/[^0-9]/g, '') + '|' + item.from + '|' + item.to + '|' + (item.menuName || '');
+const isDup = !expired && !cancelled && dupCount[dupKey] > 1;
+const cands = (expired || cancelled)? { pri: [], later: []}: waitCandidates(item, occupiedByDate);
 const created = item.createdAt? new Date(item.createdAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }): '';
 const fmtW = ds => { const dt = /^\d{4}-\d{2}-\d{2}$/.test(ds || '') ? new Date(ds + 'T00:00:00') : null; return dt ? (dt.getMonth() + 1) + '月' + dt.getDate() + '日（' + '日月火水木金土'[dt.getDay()] + '）' : (ds || ''); };
 return '<div class="p-3 border rounded-2xl ' + (expired? 'bg-gray-100 opacity-70': 'bg-amber-50/60') + ' text-xs space-y-2">' +
 '<div class="flex justify-between items-start gap-2 flex-wrap"><div class="font-bold text-gray-800 text-sm">' + esc(item.name) + ' 様' +
 (expired? ' <span class="text-[10px] bg-gray-500 text-white px-2 py-0.5 rounded-full">期限切れ</span>': '') +
+(cancelled? ' <span class="text-[10px] bg-gray-400 text-white px-2 py-0.5 rounded-full">お客様取消</span>': '') +
+(isDup? ' <span class="text-[10px] bg-red-500 text-white px-2 py-0.5 rounded-full">重複？ ' + dupCount[dupKey] + '件</span>': '') +
 (item.notifiedAt? ' <span class="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full">通知済み ' + esc(new Date(item.notifiedAt).toLocaleDateString('ja-JP')) + '</span>': '') +
-'</div><button type="button" class="wl-act px-2.5 py-1 bg-white border border-red-300 text-red-600 font-bold rounded-lg text-[11px] cursor-pointer" data-act="delete" data-id="' + esc(item.id) + '">削除</button></div>' +
+(!item.notifiedAt && item.seenAt? ' <span class="text-[10px] bg-sky-600 text-white px-2 py-0.5 rounded-full">確認済み</span>': '') +
+'</div><div class="flex gap-1.5">' + (!cancelled && !item.notifiedAt && !item.seenAt ? '<button type="button" class="wl-act px-2.5 py-1 bg-sky-600 text-white font-bold rounded-lg text-[11px] cursor-pointer" data-act="seen" data-id="' + esc(item.id) + '">確認済みにする</button>' : '') + '<button type="button" class="wl-act px-2.5 py-1 bg-white border border-red-300 text-red-600 font-bold rounded-lg text-[11px] cursor-pointer" data-act="delete" data-id="' + esc(item.id) + '">削除</button></div></div>' +
 '<div class="text-amber-900 font-bold text-sm">希望: ' + esc(fmtW(item.from)) + (item.to !== item.from ? '〜' + esc(fmtW(item.to)) : '') + '／' + esc(WAIT_BAND[item.band] || item.band || '指定なし') + '</div>' +
 '<div class="text-gray-600">' + esc(item.menuName || '') + '（約' + (Number(item.menuTime) || 90) + '分）／' + esc(WAIT_LEAD[item.lead] || '当日でも可') + (created? '／登録日時: ' + esc(created): '') + '</div>' +
 '<div class="text-gray-600">' + (item.phone? '<a class="underline font-bold" href="tel:' + esc(String(item.phone).replace(/[^0-9+]/g, '')) + '">' + esc(item.phone) + '</a>': '') + (item.email? '　' + esc(item.email): '') + (item.note? '<br>メモ: ' + esc(item.note): '') + '</div>' +
-(expired? '<div class="text-gray-500">希望期間を過ぎています。自動削除を試みます。</div>'
+(cancelled? '<div class="text-gray-500">お客様が取り消しました。</div>'
+: expired? '<div class="text-gray-500">希望期間を過ぎています。自動削除を試みます。</div>'
 : (cands.pri.length? '<div class="space-y-1.5"><div class="font-bold text-emerald-700">◎ 条件に合う空き</div>' + cands.pri.map(c => candBtns(item, c, '候補')).join('') + '</div>': '<div class="text-gray-500">条件に合う空きはまだありません。</div>') +
 (cands.later.length? '<div class="space-y-1.5"><div class="font-bold text-amber-700">△ 後回し候補（余り30〜60分）</div>' + cands.later.map(c => candBtns(item, c, '候補')).join('') + '</div>': '')) +
 '</div>';
@@ -6054,6 +6063,14 @@ showToast('✅ 送信しました', it.name + ' 様へ空きの案内メール�
 } else if (out === 'wait') notify('同じ候補へのメールは、10分に1回までです。少し待ってからお試しください。');
 else notify('メールを送れませんでした。（' + out + '）メールアプリで開くボタンからも送れます。');
 } catch (e) { console.error(e); notify('メールを送れませんでした。通信状況を確認してください。'); }
+} else if (act === 'seen') {
+try {
+await cloud.waitUpdate(id, { seenAt: Date.now() });
+const it = waitItems.find(x => x.id === id);
+if (it) it.seenAt = Date.now();
+renderWaitlistAdmin();
+showToast('✅ 確認済みにしました', 'お知らせからは消えます。一覧には残ります。');
+} catch (e) { console.error(e); notify('確認済みにできませんでした。（' + errText(e) + '）');}
 } else if (act === 'notified') {
 try {
 await cloud.waitUpdate(id, { notifiedAt: Date.now(), notifiedFor: key});
@@ -6064,7 +6081,7 @@ showToast('✅ 通知済みにしました', 'キャンセル待ちを通知済�
 } catch (e) { console.error(e); notify('通知済みにできませんでした。（' + errText(e) + '）');}
 } else if (act === 'delete') {
 const it = waitItems.find(x => x.id === id);
-if (!(await askDialog({ title: 'キャンセル待ちを削除しますか？', message: (it? it.name + ' 様の登録を削除します。': ''), ok: '削除する'}))) return;
+if (!(await askDialog({ title: 'キャンセル待ちを削除しますか？', message: (it? it.name + ' 様の登録を完全に削除します。\nお客様取消と違って、一覧にも残らなくなります。': ''), ok: '削除する', cancel: 'やめる'}))) return;
 try {
 await cloud.waitDel(id);
 waitItems = waitItems.filter(x => x.id!== id);
@@ -6449,8 +6466,12 @@ const pendingItems = items.filter(x => x.status === 'pending' && x.date >= today
 const latestCreated = pendingItems.reduce((mx, x) => Math.max(mx, Number(x.createdAt) || 0), 0);
 const summary = pendingItems.length ? '<div class="p-3 bg-violet-600 text-white rounded-xl text-xs font-bold">未対応の時間外申請 ' + pendingItems.length + '件' + (latestCreated ? '／最新申請 ' + esc(new Date(latestCreated).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })) : '') + '</div>' : '';
 if (!items.length) { el.innerHTML = warn + '<p class="text-xs text-gray-400 py-3 text-center">時間外予約の申請はありません。</p>'; return; }
+const otDup = {};
+items.filter(i => i.status === 'pending' && i.date >= today).forEach(i => { const k = String(i.phone || '').replace(/[^0-9]/g, '') + '|' + i.date + '|' + (i.after || '') + '|' + (i.menuName || ''); otDup[k] = (otDup[k] || 0) + 1; });
 el.innerHTML = warn + summary + items.map(item => {
 const expired = item.status === 'pending' && item.date < today;
+const otDupKey = String(item.phone || '').replace(/[^0-9]/g, '') + '|' + item.date + '|' + (item.after || '') + '|' + (item.menuName || '');
+const dupBadge = item.status === 'pending' && otDup[otDupKey] > 1 ? ' <span class="text-[10px] bg-red-500 text-white px-2 py-0.5 rounded-full">重複？ ' + otDup[otDupKey] + '件</span>' : '';
 const statusBadge = item.status === 'approved'
 ? '<span class="text-[10px] bg-emerald-600 text-white px-2 py-0.5 rounded-full">承認済み' + (item.approvedStart ? ' ' + esc(item.approvedStart) + '開始' : '') + '</span>'
 : item.status === 'declined'
@@ -6485,7 +6506,7 @@ actions = '<div class="flex items-center gap-2 flex-wrap">' + (item.email ? '<bu
 '<button type="button" class="ot-act px-2.5 py-1.5 bg-amber-500 text-slate-900 font-bold rounded-lg text-[11px] cursor-pointer" data-act="copy" data-id="' + esc(item.id) + '">見送り文面をコピー</button></div>';
 }
 return '<div class="p-3 border rounded-2xl ' + (expired || item.status !== 'pending' ? 'bg-gray-50' : 'bg-violet-50/60') + ' text-xs space-y-2">' +
-'<div class="flex justify-between items-start gap-2 flex-wrap"><div class="font-bold text-gray-800 text-sm">' + esc(item.name) + ' 様 ' + statusBadge + '</div>' +
+'<div class="flex justify-between items-start gap-2 flex-wrap"><div class="font-bold text-gray-800 text-sm">' + esc(item.name) + ' 様 ' + statusBadge + dupBadge + '</div>' +
 '<button type="button" class="ot-act px-2.5 py-1 bg-white border border-red-300 text-red-600 font-bold rounded-lg text-[11px] cursor-pointer" data-act="delete" data-id="' + esc(item.id) + '">削除</button></div>' +
 '<div class="text-violet-900 font-bold text-sm">希望日: ' + esc(wishLabel) + ' ' + esc(item.after || '') + '以降</div>' +
 '<div class="text-gray-700">' + esc(item.menuName || '') + '（約' + (Number(item.menuTime) || 90) + '分）' + (created ? '／申請日時: ' + esc(created) : '') + '</div>' +
@@ -6505,7 +6526,7 @@ await askSendOvertimeMail(item);
 const text = (window.__otText || {})[id];
 if (text) fallbackCopy(text);
 } else if (act === 'delete') {
-if (!(await askDialog({ title: '時間外予約の申請を削除しますか？', message: item.name + ' 様の申請を削除します。（承認済みの予約自体は消えません）', ok: '削除する' }))) return;
+if (!(await askDialog({ title: '時間外予約の申請を削除しますか？', message: item.name + ' 様の申請を完全に削除します。一覧にも残らなくなります。\n（承認済みの予約自体は消えません）', ok: '削除する', cancel: 'やめる' }))) return;
 try {
 await cloud.overtimeDel(id);
 overtimeItems = overtimeItems.filter(x => x.id !== id);
