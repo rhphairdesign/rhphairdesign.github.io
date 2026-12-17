@@ -1396,7 +1396,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-ah）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-ai）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1747,6 +1747,7 @@
       setBlockMemos(m) { state.blockMemos = m; renderAdminCalendar(); },
       setNewlog(m) { state.newlog = m; renderAdminCalendar(); },
       setHpres(a) { state.hpres = a; renderAdminCalendar(); },
+      setSummaryKeys(keys) { if (state._slotParts && state._slotParts.future) return; const m = {}; (keys || []).forEach(k => { m[k] = 1; }); state.slots = m; if (typeof renderCalendar === 'function') renderCalendar(); if (typeof renderMenuList === 'function') renderMenuList(); },
       setSlotsError(on) { const el = document.getElementById('slots-error-banner'); if (el) el.classList.toggle('hidden', !on); },
       setSlots(m, b, part) { if (cloud.setSlotsError) cloud.setSlotsError(false); state._slotParts = state._slotParts || {}; state._blockParts = state._blockParts || {}; state._slotParts[part || 'future'] = m; state._blockParts[part || 'future'] = b || {}; state.slots = Object.assign({}, state._slotParts.past || {}, state._slotParts.future || {}); state.blocks = Object.assign({}, state._blockParts.past || {}, state._blockParts.future || {}); renderAdminCalendar(); if (typeof renderWaitlistAdmin === 'function') renderWaitlistAdmin(); if (typeof renderOvertimeAdmin === 'function') renderOvertimeAdmin(); const otBody = document.getElementById('overtime-body'); if (otBody && !otBody.classList.contains('hidden') && typeof updateOvertimePrice === 'function') updateOvertimePrice(); },
       setReservations(a) { state.reservations = a; reservationsLoaded = true; renderReservations(); updateDashboard(); renderAdminCalendar(); if (typeof renderOvertimeAdmin === 'function') renderOvertimeAdmin(); if (typeof maybeAutoRemind === 'function') maybeAutoRemind(); },
@@ -6841,6 +6842,17 @@ await askSendOvertimeMail(item);
       keys.forEach(k => tx.set(doc(col('slots'), k), { ref: data.ref, kind: 'R', d: data.date, t: data.time }));
     });
     let unsubs = [];
+    let summaryTimer = null, lastSummaryJson = '';
+    const syncSummary = keys => {
+      const sorted = [...keys].sort();
+      const json = JSON.stringify(sorted);
+      if (json === lastSummaryJson) return;
+      clearTimeout(summaryTimer);
+      summaryTimer = setTimeout(async () => {
+        try { await setDoc(doc(col('appdata'), 'rhp_slots_summary'), { value: json, updatedAt: Date.now() }); lastSummaryJson = json; }
+        catch (e) { console.error('summary sync', e); }
+      }, 1500);
+    };
     window.subscribeAdmin = function () {
       if (unsubs.length || !cloud.isAdmin()) return;
       unsubs.push(onSnapshot(col('reservations'), snap => {
@@ -6849,6 +6861,12 @@ await askSendOvertimeMail(item);
         cloud.setReservations(a);
         if (window.clAutoSync) window.clAutoSync();
       }, err => { console.error(err); notify('予約データを読み込めません。\n（' + errText(err) + '）'); }));
+      unsubs.push(onSnapshot(slotFuture('slots'), snap => {
+        const m = {}, b = {};
+        snap.forEach(d => { const x = d.data(); const isBlock = x.kind === 'BLOCK' || x.rid === 'BLOCK'; m[d.id] = isBlock ? 'BLOCK' : (x.ref || x.rid || 1); if (isBlock) b[d.id] = x.memo || ''; });
+        cloud.setSlots(m, b);
+        syncSummary(Object.keys(m));
+      }, err => { console.error(err); if (cloud.setSlotsError) cloud.setSlotsError(true); }));
       unsubs.push(onSnapshot(slotRange('bmemo'), snap => {
         const m = {}; snap.forEach(d => { m[d.id] = d.data().memo || ''; });
         cloud.setBlockMemos(m);
@@ -6907,21 +6925,23 @@ await askSendOvertimeMail(item);
       window.refreshApp();
     };
 
-    onSnapshot(slotFuture('slots'), snap => {
-      const m = {}, b = {};
-      snap.forEach(d => {
-        const x = d.data();
-        const isBlock = x.kind === 'BLOCK' || x.rid === 'BLOCK';
-        m[d.id] = isBlock ? 'BLOCK' : (x.ref || x.rid || 1);
-        if (isBlock) b[d.id] = x.memo || '';
-      });
-      cloud.setSlots(m, b);
-    }, err => { console.error(err); if (cloud.setSlotsError) cloud.setSlotsError(true); });
+    let summaryFallbackStarted = false;
+    const startSummaryFallback = () => {
+      if (summaryFallbackStarted) return; summaryFallbackStarted = true;
+      onSnapshot(slotFuture('slots'), snap => {
+        const m = {}, b = {};
+        snap.forEach(d => { const x = d.data(); const isBlock = x.kind === 'BLOCK' || x.rid === 'BLOCK'; m[d.id] = isBlock ? 'BLOCK' : (x.ref || x.rid || 1); if (isBlock) b[d.id] = x.memo || ''; });
+        cloud.setSlots(m, b);
+      }, err => { console.error(err); if (cloud.setSlotsError) cloud.setSlotsError(true); });
+    };
 
     let first = true;
     onSnapshot(col('appdata'), snap => {
       if (!first && snap.metadata.hasPendingWrites) return;
       snap.forEach(d => { cloud.cache[d.id] = d.data().value; });
+      const sumRaw = cloud.cache['rhp_slots_summary'];
+      if (sumRaw) { try { cloud.setSummaryKeys(JSON.parse(sumRaw)); } catch (e) { startSummaryFallback(); } }
+      else if (!cloud.isAdmin()) startSummaryFallback();
       if (first) { first = false; window.startApp(); } else { window.refreshApp(); }
     }, err => {
       console.error(err);
