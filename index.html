@@ -1340,6 +1340,14 @@
           <p class="text-[10px] text-gray-400 mt-3">目安：500KB未満＝安心／500〜800KB＝注意／800KB超＝対応が必要</p>
         </div>
 
+        <!-- Firebaseの使用量（無料枠） -->
+        <div data-atab="data" class="bg-white rounded-3xl p-5 shadow-sm border">
+          <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fa-solid fa-chart-line text-amber-600"></i> Firebaseの使用量（無料枠）</h3>
+          <p class="text-xs text-gray-500 mb-3">無料枠は1日あたり読み取り5万回・書き込み2万回です。使い切ると予約の保存が止まります（日本時間17時にリセット）。使用量の数字はこのページからは取れないので、Firebaseの画面で確認してください。</p>
+          <a href="https://console.firebase.google.com/project/rhphairdesign-18b4d/firestore/usage" target="_blank" rel="noopener" class="block w-full py-2.5 bg-slate-800 text-white font-bold rounded-xl text-xs text-center">Firebaseで使用量を見る</a>
+          <p class="text-[10px] text-gray-400 mt-3">目安：普段の営業日で読み取りが2万回を超えていたら、対策を考えましょう。</p>
+        </div>
+
         <!-- ホットペッパー電話予約の取り込み -->
         <div data-atab="data" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fa-solid fa-file-import text-amber-600"></i> ホットペッパー予約の取り込み</h3>
@@ -1385,7 +1393,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-ab）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-ad）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -6606,7 +6614,7 @@ await askSendOvertimeMail(item);
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-    import { getFirestore, collection, doc, setDoc, getDoc, getDocs, query, where, onSnapshot, runTransaction, writeBatch, updateDoc, arrayUnion, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+    import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, getDoc, getDocs, query, where, documentId, onSnapshot, runTransaction, writeBatch, updateDoc, arrayUnion, deleteDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
     import { getAuth, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 
     const ADMIN_EMAIL = 'rhphairdesign@gmail.com';
@@ -6618,7 +6626,14 @@ await askSendOvertimeMail(item);
       messagingSenderId: "414782690151",
       appId: "1:414782690151:web:8f6751de61ff9bcea215c2"
     });
-    const db = getFirestore(app);
+    // 読み取り枠の節約: 端末に保存キャッシュを持ち、再読み込み時は変わった分だけサーバーから読む。
+    // 使えない環境（プライベートブラウズ等）では従来の読み方に戻る。
+    let db;
+    try { db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+    catch (e) { console.warn('persistent cache unavailable', e); db = getFirestore(app); }
+    // 枠・消し込みメモは前後400日分だけ読む（予約受付は最長400日先まで。過去の人数表示も約13か月分残る）
+    const ymdOffset = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+    const slotRange = n => query(col(n), where(documentId(), '>=', ymdOffset(-400) + '_'), where(documentId(), '<=', ymdOffset(400) + '_9999'));
     const auth = getAuth(app);
     const col = n => collection(db, n);
     const cloud = window.cloud;
@@ -6805,7 +6820,7 @@ await askSendOvertimeMail(item);
         cloud.setReservations(a);
         if (window.clAutoSync) window.clAutoSync();
       }, err => { console.error(err); notify('予約データを読み込めません。\n（' + errText(err) + '）'); }));
-      unsubs.push(onSnapshot(col('bmemo'), snap => {
+      unsubs.push(onSnapshot(slotRange('bmemo'), snap => {
         const m = {}; snap.forEach(d => { m[d.id] = d.data().memo || ''; });
         cloud.setBlockMemos(m);
       }, err => console.error(err)));
@@ -6858,7 +6873,7 @@ await askSendOvertimeMail(item);
       window.refreshApp();
     };
 
-    onSnapshot(col('slots'), snap => {
+    onSnapshot(slotRange('slots'), snap => {
       const m = {}, b = {};
       snap.forEach(d => {
         const x = d.data();
