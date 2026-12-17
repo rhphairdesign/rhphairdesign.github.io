@@ -1385,7 +1385,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-y）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-z）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -4908,6 +4908,10 @@ function showTab(tabName) {
 
     // メールのリンク（?c=予約コード）から開いたとき、その予約を自動で表示する
     function openFromLink() {
+      let wl = '', ot = '';
+      try { const q = new URLSearchParams(location.search); wl = (q.get('wl') || '').toLowerCase().replace(/[^a-z0-9]/g, ''); ot = (q.get('ot') || '').toLowerCase().replace(/[^a-z0-9]/g, ''); } catch (e) {}
+      if (/^wl[a-z0-9]{6,24}$/.test(wl)) { showTab('booking'); const b = document.getElementById('waitlist-body'); if (b) b.classList.remove('hidden'); setTimeout(() => doCancelWaitlist(wl), 300); return; }
+      if (/^ot[a-z0-9]{6,24}$/.test(ot)) { showTab('booking'); const b = document.getElementById('overtime-body'); if (b) b.classList.remove('hidden'); setTimeout(() => doCancelOvertime(ot), 300); return; }
       let k = '';
       try { k = (new URLSearchParams(location.search).get('k') || '').toLowerCase().replace(/[^a-z0-9]/g, ''); } catch (e) {}
       if (k.length === 24) { showTab('mypage'); loadMyPage(k); return; }
@@ -5898,7 +5902,7 @@ wlSubmitting = true;
 if (btn) { btn.disabled = true; btn.textContent = '登録中…'; }
 try {
 await cloud.waitAdd(id, data);
-try { fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'waitlistApplied', id, name, phone, email, from, to, band, menuName: menu.name, menuTime: data.menuTime, note }) }).catch(() => {}); } catch (err) {}
+try { fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'waitlistApplied', id, name, phone, email, from, to, band, menuName: menu.name, menuTime: data.menuTime, note }) }).catch(() => {}); fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'waitlistReceipt', id, name, email, from, to, band, menuName: menu.name, menuTime: data.menuTime }) }).catch(() => {}); } catch (err) {}
 try { localStorage.setItem('rhp_wl_last_submit', JSON.stringify({ key: dupKey, at: Date.now() })); localStorage.setItem('rhp_wl_last_id', id); } catch (err) {}
 const wlCode = document.getElementById('wl-done-code');
 if (wlCode) wlCode.textContent = '受付コード: ' + id + '（取り消すときに使います。控えておいてください）';
@@ -6343,7 +6347,7 @@ otSubmitting = true;
 if (btn) { btn.disabled = true; btn.textContent = '申請中…'; }
 try {
 await cloud.overtimeAdd(id, data);
-try { fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'overtimeApplied', id, name, phone, email, date, after, menuName: menu.name, menuTime: dur, totalPrice: price + fee, note }) }).catch(() => {}); } catch (err) {}
+try { fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'overtimeApplied', id, name, phone, email, date, after, menuName: menu.name, menuTime: dur, totalPrice: price + fee, note }) }).catch(() => {}); fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'overtimeReceipt', id, name, email, date, after, menuName: menu.name, menuTime: dur, totalPrice: price + fee }) }).catch(() => {}); } catch (err) {}
 try { localStorage.setItem('rhp_ot_last_submit', JSON.stringify({ key: dupKey, at: Date.now() })); localStorage.setItem('rhp_ot_last_id', id); } catch (err) {}
 const otCode = document.getElementById('ot-done-code');
 if (otCode) otCode.textContent = '受付コード: ' + id + '（取り消すときに使います。控えておいてください）';
