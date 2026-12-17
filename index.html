@@ -1286,7 +1286,9 @@
         <!-- 会計 -->
         <div data-atab="okyaku" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-2 flex items-center gap-2"><i class="fa-solid fa-receipt text-amber-600"></i> 会計</h3>
-          <p class="text-xs text-gray-500">予約カレンダーでお客様のお名前をタップすると、そのお客様の会計が開きます。</p>
+          <p class="text-xs text-gray-500 mb-3">その日の予約・消し込みの一覧です。名前をタップすると会計が開きます。未会計が上に来ます。</p>
+          <input type="date" id="co-date" onchange="renderCheckoutList()" class="w-full p-2.5 border rounded-xl bg-gray-50 text-sm mb-3">
+          <div id="co-list" class="space-y-2"></div>
         </div>
         <div data-atab="okyaku" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2"><i class="fa-solid fa-clock-rotate-left text-amber-600"></i> 来店履歴</h3>
@@ -1394,7 +1396,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-ag）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-ah）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -3647,6 +3649,7 @@ function showTab(tabName) {
 
     function todayS0() { return ymd(new Date()); }
     function renderAdminCalendar() {
+      if (typeof renderCheckoutList === 'function') renderCheckoutList();
       const el = document.getElementById('admin-calendar');
       if (!el) return;
       renderNewBox();
@@ -3734,6 +3737,23 @@ function showTab(tabName) {
         if (!n) { notify('お名前を入力してください。'); return; }
         w.remove(); openKarte(n, pn);
       };
+    }
+    function renderCheckoutList() {
+      const el = document.getElementById('co-list'); if (!el) return;
+      const di = document.getElementById('co-date');
+      if (di && !di.value) di.value = ymd(new Date());
+      const date = di && di.value ? di.value : ymd(new Date());
+      const items = [];
+      (state.reservations || []).filter(r => r.date === date).forEach(r => items.push({ t: r.time || '', done: !!visitFor(r.id), html: '<button type="button" onclick="openCheckout(' + (Number(r.id) || 0) + ')" class="w-full text-left p-3 rounded-xl border ' + (visitFor(r.id) ? 'bg-gray-50 border-gray-200' : 'bg-amber-50 border-amber-300') + ' cursor-pointer"><span class="font-bold text-sm">' + esc(r.time || '') + ' ' + esc(r.name) + ' 様</span>' + (visitFor(r.id) ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600 text-white">会計済</span>' : ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500 text-slate-900 font-bold">未会計</span>') + '<div class="text-xs text-gray-600 mt-0.5">' + esc(r.menu || '') + '</div></button>' }));
+      const seen = {};
+      Object.keys(state.slots || {}).filter(k => k.slice(0, 10) === date && state.slots[k] === 'BLOCK').sort().forEach(k => {
+        const t = k.slice(11), rid = blockRid(date, t);
+        if (seen[rid]) return; seen[rid] = 1;
+        const done = !!visitFor(rid), memo = blockMemoOf(date, t);
+        items.push({ t, done, html: '<button type="button" onclick="openBlockCheckout(' + jsq(date) + ',' + jsq(t) + ')" class="w-full text-left p-3 rounded-xl border ' + (done ? 'bg-gray-50 border-gray-200' : 'bg-amber-50 border-amber-300') + ' cursor-pointer"><span class="font-bold text-sm">' + esc(t) + ' 消し込み</span>' + (done ? ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-600 text-white">会計済</span>' : ' <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500 text-slate-900 font-bold">未会計</span>') + '<div class="text-xs text-gray-600 mt-0.5">' + esc(memo) + '</div></button>' });
+      });
+      items.sort((a, b) => (a.done - b.done) || a.t.localeCompare(b.t));
+      el.innerHTML = items.length ? items.map(i => i.html).join('') : '<p class="text-xs text-gray-400 py-3 text-center">この日の予約・消し込みはありません。</p>';
     }
     function openBlockCheckout(date, t) {
       const rid = blockRid(date, t), v = visitFor(rid), memo = blockMemoOf(date, t);
