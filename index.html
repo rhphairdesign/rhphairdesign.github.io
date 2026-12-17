@@ -1393,7 +1393,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-ad）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-af）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -1744,7 +1744,7 @@
       setBlockMemos(m) { state.blockMemos = m; renderAdminCalendar(); },
       setNewlog(m) { state.newlog = m; renderAdminCalendar(); },
       setHpres(a) { state.hpres = a; renderAdminCalendar(); },
-      setSlots(m, b) { state.slots = m; state.blocks = b || {}; renderAdminCalendar(); if (typeof renderWaitlistAdmin === 'function') renderWaitlistAdmin(); if (typeof renderOvertimeAdmin === 'function') renderOvertimeAdmin(); const otBody = document.getElementById('overtime-body'); if (otBody && !otBody.classList.contains('hidden') && typeof updateOvertimePrice === 'function') updateOvertimePrice(); },
+      setSlots(m, b, part) { state._slotParts = state._slotParts || {}; state._blockParts = state._blockParts || {}; state._slotParts[part || 'future'] = m; state._blockParts[part || 'future'] = b || {}; state.slots = Object.assign({}, state._slotParts.past || {}, state._slotParts.future || {}); state.blocks = Object.assign({}, state._blockParts.past || {}, state._blockParts.future || {}); renderAdminCalendar(); if (typeof renderWaitlistAdmin === 'function') renderWaitlistAdmin(); if (typeof renderOvertimeAdmin === 'function') renderOvertimeAdmin(); const otBody = document.getElementById('overtime-body'); if (otBody && !otBody.classList.contains('hidden') && typeof updateOvertimePrice === 'function') updateOvertimePrice(); },
       setReservations(a) { state.reservations = a; reservationsLoaded = true; renderReservations(); updateDashboard(); renderAdminCalendar(); if (typeof renderOvertimeAdmin === 'function') renderOvertimeAdmin(); if (typeof maybeAutoRemind === 'function') maybeAutoRemind(); },
       setWaitlist(a) { waitItems = a || []; waitErrorMsg = ''; renderWaitlistAdmin(); maybeDeleteExpiredWait(); },
       setWaitError(msg) { waitErrorMsg = msg || ''; renderWaitlistAdmin(); },
@@ -2715,7 +2715,7 @@ function showTab(tabName) {
         await bookWithKana(rid, data, keys);
       } catch (err) {
         console.error(err);
-        showToast('⚠️ 予約できませんでした', 'その時間は埋まったか、通信エラーです。時間を選び直してください。');
+        notify('ご予約を完了できませんでした。\nその時間が埋まったか、通信の不具合の可能性があります。\nお手数ですが、お電話（052-700-6401）か公式LINEでご連絡ください。');
         return;
       }
       keys.forEach(k => { state.slots[k] = rid; });
@@ -3089,6 +3089,11 @@ function showTab(tabName) {
       });
     }
     const errText = e => String((e && (e.code || e.message)) || e);
+    function bookErrText(err) {
+      const t = errText(err);
+      if (/resource-exhausted/.test(t)) return '保存先の無料枠（1日の上限）を使い切ったため、予約を保存できませんでした。\n枠は日本時間17時にリセットされます。\n入れたかった予約はメモしておいて、17時過ぎに入れ直してください。';
+      return '予約を入れられませんでした。その時間が埋まったか、通信エラーです。\n（' + t + '）';
+    }
     async function runBackup(withPhotos) {
       if (!cloud.isAdmin()) { notify('管理者ログインが必要です。'); return; }
       const ok = await askDialog({ title: 'バックアップ', message: withPhotos ? '写真もふくめて保存します。ファイルが大きくなり、少し時間がかかります。よろしいですか？' : '写真をのぞいて保存します。よろしいですか？', ok: '保存する' });
@@ -4203,7 +4208,7 @@ function showTab(tabName) {
         };
         if (kana) data.kana = kana;
         try { await bookWithKana(newCode(), data, keys); }
-        catch (err) { console.error(err); notify('予約を入れられませんでした。その時間が埋まったか、通信エラーです。\n（' + errText(err) + '）'); return; }
+        catch (err) { console.error(err); notify(bookErrText(err)); return; }
         w.remove();
         showToast('✅ 電話予約を入れました', `${date} ${t}〜 ${regName} 様（${dur}分）`);
       };
@@ -6575,7 +6580,7 @@ await bookWithKana(rid, data, keys);
 } catch (err) {
 console.error(err);
 btn.disabled = false;
-notify('予約を入れられませんでした。その時間が埋まったか、通信エラーです。\n（' + errText(err) + '）');
+notify(bookErrText(err));
 return;
 }
 try {
@@ -6634,6 +6639,8 @@ await askSendOvertimeMail(item);
     // 枠・消し込みメモは前後400日分だけ読む（予約受付は最長400日先まで。過去の人数表示も約13か月分残る）
     const ymdOffset = n => { const d = new Date(); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
     const slotRange = n => query(col(n), where(documentId(), '>=', ymdOffset(-400) + '_'), where(documentId(), '<=', ymdOffset(400) + '_9999'));
+    const slotFuture = n => query(col(n), where(documentId(), '>=', ymdOffset(-1) + '_'), where(documentId(), '<=', ymdOffset(400) + '_9999'));
+    const slotPast = n => query(col(n), where(documentId(), '>=', ymdOffset(-400) + '_'), where(documentId(), '<', ymdOffset(-1) + '_'));
     const auth = getAuth(app);
     const col = n => collection(db, n);
     const cloud = window.cloud;
@@ -6824,6 +6831,11 @@ await askSendOvertimeMail(item);
         const m = {}; snap.forEach(d => { m[d.id] = d.data().memo || ''; });
         cloud.setBlockMemos(m);
       }, err => console.error(err)));
+      unsubs.push(onSnapshot(slotPast('slots'), snap => {
+        const m = {}, b = {};
+        snap.forEach(d => { const x = d.data(); const isBlock = x.kind === 'BLOCK' || x.rid === 'BLOCK'; m[d.id] = isBlock ? 'BLOCK' : (x.ref || x.rid || 1); if (isBlock) b[d.id] = ''; });
+        cloud.setSlots(m, b, 'past');
+      }, err => console.error(err)));
       unsubs.push(onSnapshot(col('newlog'), snap => {
         const m = {}; snap.forEach(d => { m[d.id] = d.data(); });
         cloud.setNewlog(m);
@@ -6873,7 +6885,7 @@ await askSendOvertimeMail(item);
       window.refreshApp();
     };
 
-    onSnapshot(slotRange('slots'), snap => {
+    onSnapshot(slotFuture('slots'), snap => {
       const m = {}, b = {};
       snap.forEach(d => {
         const x = d.data();
