@@ -1396,7 +1396,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-ai）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-aj）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -6773,6 +6773,10 @@ await askSendOvertimeMail(item);
 
     cloud.book = (rid, data, keys) => runTransaction(db, async tx => {
       for (const k of keys) { if ((await tx.get(doc(col('slots'), k))).exists()) throw new Error('taken'); }
+      const sumSnap = await tx.get(doc(col('appdata'), 'rhp_slots_summary'));
+      if (sumSnap.exists()) {
+        try { const cur = JSON.parse(sumSnap.data().value || '[]'); const set = new Set(cur); keys.forEach(k => set.add(k)); tx.set(doc(col('appdata'), 'rhp_slots_summary'), { value: JSON.stringify([...set].sort()), updatedAt: Date.now() }); } catch (e) {}
+      }
       tx.set(doc(col('reservations'), rid), data);
       tx.set(doc(col('refs'), data.ref), { rid });
       keys.forEach(k => tx.set(doc(col('slots'), k), { ref: data.ref, kind: 'R', d: data.date, t: data.time }));
@@ -6792,6 +6796,10 @@ await askSendOvertimeMail(item);
       if (!s.exists()) return false;
       const d = s.data();
       const b = writeBatch(db);
+      try {
+        const sumSnap = await getDoc(doc(col('appdata'), 'rhp_slots_summary'));
+        if (sumSnap.exists()) { const cur = JSON.parse(sumSnap.data().value || '[]'); const rm = new Set(d.slots || []); b.set(doc(col('appdata'), 'rhp_slots_summary'), { value: JSON.stringify(cur.filter(k => !rm.has(k)).sort()), updatedAt: Date.now() }); }
+      } catch (e) { console.error('summary cancel', e); }
       (d.slots || []).forEach(k => b.delete(doc(col('slots'), k)));
       if (d.ref) b.delete(doc(col('refs'), d.ref));
       b.delete(doc(col('reservations'), rid));
