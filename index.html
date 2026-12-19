@@ -1397,7 +1397,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-an）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-ao）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2714,11 +2714,14 @@ function showTab(tabName) {
     function newCode() { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; const r = crypto.getRandomValues(new Uint8Array(12)); r.forEach(v => { s += a[v % a.length]; }); return s; }
     const fmtCode = c => c.replace(/(.{4})(?=.)/g, '$1-');
 
+    let bookingSubmitting = false;
     async function submitBooking(e) {
       e.preventDefault();
+      if (bookingSubmitting) return;
       if (!cloud.isReady()) { notify(cloud.appError ? '空き状況を表示できません。お手数ですが、お電話（052-700-6401）か公式LINEでご連絡ください。' : '空き状況を読み込み中です。少し待ってから、もう一度お試しください。'); return; }
-      const name = document.getElementById('book-name').value;
-      const phone = document.getElementById('book-phone').value;
+      const name = document.getElementById('book-name').value.trim();
+      const phone = document.getElementById('book-phone').value.trim();
+      if (!name || !phone) { notify('お名前と電話番号を入れてください。'); return; }
       const email = cleanEmail(document.getElementById('book-email').value);
       document.getElementById('book-email').value = email;
       const kana = kanaClean(document.getElementById('book-kana').value);
@@ -2726,13 +2729,22 @@ function showTab(tabName) {
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { notify('メールアドレスの形式を確認してください。（例：example@email.com）'); return; }
       const consentEl = document.getElementById('book-consent');
       if (consentEl && !consentEl.checked) { notify('「個人情報の取り扱い」への同意にチェックを入れてください。'); return; }
+      if (!state.selectedMenuIds.length || !state.selectedDate || !state.selectedTime) { notify('メニューと日時を選んでください。'); return; }
+      if (familyMembers.some(f => !(f.name || '').trim() || !f.menuId)) { notify('家族のお名前とメニューを入れてください。不要な場合は「削除」を押してください。'); return; }
+      const selD = new Date(state.selectedDate + 'T00:00:00'), todayD = new Date(); todayD.setHours(0, 0, 0, 0);
+      const diffDays = Math.round((selD - todayD) / 86400000);
+      if (isClosedDay(state.selectedDate) || diffDays < state.booking.minDays || diffDays > state.booking.maxDays) {
+        showToast('⚠️ 予約不可', 'その日は受付できません。別の日をお選びください。');
+        return;
+      }
       const dur = selectedDuration();
-      if (!startOptions(state.selectedDate, dur).some(o => o.t === state.selectedTime) || !isSlotFree(state.selectedDate, state.selectedTime, dur)) {
+      if (!fitFilter(state.selectedDate, dur, startOptions(state.selectedDate, dur)).some(o => o.t === state.selectedTime) || !isSlotFree(state.selectedDate, state.selectedTime, dur)) {
         showToast('⚠️ 予約不可', 'その時間はすでにご予約が入っています。別の時間をお選びください。');
         return;
       }
       const times = coveredTimes(state.selectedTime, dur);
       const keys = times.map(t => slotKey(state.selectedDate, t));
+      const fam = familyList();
       const selectedNames = allMenus.filter(m => state.selectedMenuIds.includes(m.id)).map(m => m.name).join(' / ')
         + (fam.length ? FAM_SEP + fam.map(familyMenuText).join('、') : '');
       const rid = newCode();
@@ -2742,13 +2754,21 @@ function showTab(tabName) {
         note: (document.getElementById('book-note').value || '').trim().slice(0, 300),
         dur, slots: keys, createdAt: Date.now()
       };
+      bookingSubmitting = true;
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const submitBtnText = submitBtn ? submitBtn.textContent : '';
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = '予約中…'; }
       try {
         await bookWithKana(rid, data, keys);
       } catch (err) {
+        bookingSubmitting = false;
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = submitBtnText; }
         console.error(err);
         notify('ご予約を完了できませんでした。\nその時間が埋まったか、通信の不具合の可能性があります。\nお手数ですが、お電話（052-700-6401）か公式LINEでご連絡ください。');
         return;
       }
+      bookingSubmitting = false;
+      if (submitBtn) { submitBtn.disabled = false; submitBtn.textContent = submitBtnText; }
       keys.forEach(k => { state.slots[k] = rid; });
       saveCustomerInfo(name, phone, email, kana);
       sendMail('booked', rid, window.mpToken || '', window.rebookPrev ? { prev: window.rebookPrev } : undefined);
