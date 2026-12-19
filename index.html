@@ -1397,7 +1397,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-am）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-an）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2685,8 +2685,8 @@ function showTab(tabName) {
       for (let m = dayStart; m < dayEnd; m += 30) if (occ(m)) { any = true; break; }
       if (!any) return opts;
       const minGap = b.fitGap || 90, big = (b.fitBig || 5) * 60;
-      const out = opts.filter(o => {
-        if (!isSlotFree(date, o.t, dur)) return true;
+      const judged = opts.map(o => {
+        if (!isSlotFree(date, o.t, dur)) return { o, keep: true, gap: null };
         const s0 = slotMin(o.t), e0 = s0 + dur;
         let left = s0;
         while (left - 30 >= dayStart && !occ(left - 30)) left -= 30;
@@ -2694,10 +2694,18 @@ function showTab(tabName) {
         while (right < dayEnd && !occ(right)) right += 30;
         if (right >= dayEnd) tail = true;
         const g1 = s0 - left, g2 = right - e0;
-        if ((g1 > 0 && g1 < minGap) || (!tail && g2 > 0 && g2 < minGap)) return false;
-        if (right - left >= big) return true;
-        return g1 === 0 || g2 <= 0;
+        let keep = true;
+        if ((g1 > 0 && g1 < minGap) || (!tail && g2 > 0 && g2 < minGap)) keep = false;
+        else if (right - left < big && g1 !== 0 && g2 > 0) keep = false;
+        return { o, keep, gap: left + '-' + right };
       });
+      // 空きの塊ごとに、残る開始時刻が1つも無い場合は両端だけ出す（塊まるごと使えなくしない）
+      const gaps = {};
+      judged.forEach(j => { if (j.gap) (gaps[j.gap] = gaps[j.gap] || []).push(j); });
+      Object.values(gaps).forEach(list => {
+        if (!list.some(j => j.keep)) { list[0].keep = true; list[list.length - 1].keep = true; }
+      });
+      const out = judged.filter(j => j.keep).map(j => j.o);
       return out.some(o => isSlotFree(date, o.t, dur)) ? out : opts;
     }
     function isSlotFree(date, t, dur) { return coveredTimes(t, dur).every(x => !state.slots[slotKey(date, x)]); }
