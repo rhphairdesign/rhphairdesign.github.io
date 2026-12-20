@@ -860,6 +860,11 @@
           <button type="button" onclick="cancelWaitlistByCustomer()" class="w-full py-2.5 bg-white border border-red-300 text-red-600 font-bold rounded-xl text-xs cursor-pointer">この登録を取り消す</button>
           <button type="button" onclick="resetWaitlistForm()" class="w-full py-2.5 bg-white border border-emerald-400 text-emerald-800 font-bold rounded-xl text-xs cursor-pointer">別の登録をする</button>
         </div>
+        <div id="wl-cancelled" class="hidden mb-4 p-4 bg-gray-50 border-2 border-gray-300 rounded-2xl text-sm text-gray-800 space-y-2">
+          <p class="font-bold text-gray-700 text-base">キャンセル待ちを取り消しました</p>
+          <p class="text-xs text-gray-600">登録は取り消されています。空きが出てもご連絡はしません。取消の確認メールもお送りしています。</p>
+          <button type="button" onclick="resetWaitlistForm()" class="w-full py-2.5 bg-white border border-gray-300 text-gray-700 font-bold rounded-xl text-xs cursor-pointer">新しく登録する</button>
+        </div>
         <form id="waitlist-form" novalidate onsubmit="submitWaitlist(event)" class="space-y-4">
           <div>
             <label class="block text-xs font-bold text-gray-700 mb-1">お名前（フルネーム）</label>
@@ -937,6 +942,11 @@
           <p id="ot-done-code" class="text-xs text-gray-500"></p>
           <button type="button" onclick="cancelOvertimeByCustomer()" class="w-full py-2.5 bg-white border border-red-300 text-red-600 font-bold rounded-xl text-xs cursor-pointer">この申請を取り消す</button>
           <button type="button" onclick="resetOvertimeForm()" class="w-full py-2.5 bg-white border border-emerald-400 text-emerald-800 font-bold rounded-xl text-xs cursor-pointer">別の申請をする</button>
+        </div>
+        <div id="ot-cancelled" class="hidden mb-4 p-4 bg-gray-50 border-2 border-gray-300 rounded-2xl text-sm text-gray-800 space-y-2">
+          <p class="font-bold text-gray-700 text-base">時間外予約の申請を取り消しました</p>
+          <p class="text-xs text-gray-600">申請は取り消されています。ご予約は確定していません。取消の確認メールもお送りしています。</p>
+          <button type="button" onclick="resetOvertimeForm()" class="w-full py-2.5 bg-white border border-gray-300 text-gray-700 font-bold rounded-xl text-xs cursor-pointer">新しく申請する</button>
         </div>
         <form id="overtime-form" novalidate onsubmit="submitOvertime(event)" class="space-y-4">
           <div>
@@ -1397,7 +1407,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/16-ao）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/20-ap）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -5935,6 +5945,9 @@ try {
 await cloud.waitUpdate(id, { status: 'cancelled', cancelledAt: Date.now() });
 try { fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'waitlistCancelled', id }) }).catch(() => {}); } catch (err) {}
 try { localStorage.removeItem('rhp_wl_last_submit'); localStorage.removeItem('rhp_wl_last_id'); } catch (err) {}
+const wlDone = document.getElementById('wl-done'); if (wlDone) wlDone.classList.add('hidden');
+const wlForm = document.getElementById('waitlist-form'); if (wlForm) wlForm.classList.add('hidden');
+const wlCx = document.getElementById('wl-cancelled'); if (wlCx) { wlCx.classList.remove('hidden'); wlCx.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 notify('キャンセル待ちを取り消しました。');
 return true;
 } catch (err) { console.error(err); notify('取り消せませんでした。受付コードをご確認のうえ、お電話か公式LINEでご連絡ください。（' + errText(err) + '）'); return false; }
@@ -5942,7 +5955,7 @@ return true;
 async function cancelWaitlistByCustomer() {
 let id = '';
 try { id = localStorage.getItem('rhp_wl_last_id') || ''; } catch (err) {}
-if (await doCancelWaitlist(id)) resetWaitlistForm();
+await doCancelWaitlist(id);
 }
 async function cancelWaitlistByCode() {
 const w = openSheet('<div class="font-bold text-sm">キャンセル待ちの取り消し</div><p class="text-xs text-gray-600">登録完了時に表示された受付コードを入れてください。</p><input type="text" class="cc-code ' + inputCls + '" placeholder="受付コード（例：wl...）" autocomplete="off">' + sheetButtons('取り消す'));
@@ -5951,6 +5964,7 @@ w.querySelector('.sh-ok').onclick = async () => { const code = w.querySelector('
 }
 let wlSubmitting = false;
 function resetWaitlistForm() {
+const cx = document.getElementById('wl-cancelled'); if (cx) cx.classList.add('hidden');
 const done = document.getElementById('wl-done');
 const form = document.getElementById('waitlist-form');
 if (done) done.classList.add('hidden');
@@ -6382,6 +6396,9 @@ try {
 await cloud.overtimeUpdate(id, { status: 'cancelled', cancelledAt: Date.now() });
 try { fetch(MAIL_URL, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ type: 'overtimeCancelled', id }) }).catch(() => {}); } catch (err) {}
 try { localStorage.removeItem('rhp_ot_last_submit'); localStorage.removeItem('rhp_ot_last_id'); } catch (err) {}
+const otDone = document.getElementById('ot-done'); if (otDone) otDone.classList.add('hidden');
+const otForm = document.getElementById('overtime-form'); if (otForm) otForm.classList.add('hidden');
+const otCx = document.getElementById('ot-cancelled'); if (otCx) { otCx.classList.remove('hidden'); otCx.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 notify('時間外予約の申請を取り消しました。');
 return true;
 } catch (err) { console.error(err); notify('取り消せませんでした。受付コードをご確認のうえ、お電話か公式LINEでご連絡ください。（' + errText(err) + '）'); return false; }
@@ -6389,7 +6406,7 @@ return true;
 async function cancelOvertimeByCustomer() {
 let id = '';
 try { id = localStorage.getItem('rhp_ot_last_id') || ''; } catch (err) {}
-if (await doCancelOvertime(id)) resetOvertimeForm();
+await doCancelOvertime(id);
 }
 async function cancelOvertimeByCode() {
 const w = openSheet('<div class="font-bold text-sm">時間外予約の申請の取り消し</div><p class="text-xs text-gray-600">申請完了時に表示された受付コードを入れてください。</p><input type="text" class="cc-code ' + inputCls + '" placeholder="受付コード（例：ot...）" autocomplete="off">' + sheetButtons('取り消す'));
@@ -6398,6 +6415,7 @@ w.querySelector('.sh-ok').onclick = async () => { const code = w.querySelector('
 }
 let otSubmitting = false;
 function resetOvertimeForm() {
+const cx = document.getElementById('ot-cancelled'); if (cx) cx.classList.add('hidden');
 const done = document.getElementById('ot-done');
 const form = document.getElementById('overtime-form');
 if (done) done.classList.add('hidden');
