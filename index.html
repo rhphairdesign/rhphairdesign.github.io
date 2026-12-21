@@ -1407,7 +1407,7 @@
         <!-- 予約の受付ルール -->
         <div data-atab="settei" class="bg-white rounded-3xl p-5 shadow-sm border">
           <h3 class="font-bold text-gray-800 mb-3 flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/20-ap）</span>
+            <i class="fa-solid fa-sliders text-amber-600"></i> 予約の受付ルール <span class="text-[10px] font-normal text-gray-400">（版 12/21-aq）</span>
           </h3>
           <form onsubmit="saveBookingSettings(event)" class="space-y-3 text-xs">
             <div>
@@ -2566,7 +2566,7 @@ function showTab(tabName) {
       const selectedNames = allMenus.filter(m => state.selectedMenuIds.includes(m.id)).map(m => m.name).join(' / ');
       document.getElementById('display-selected-summary').innerText = `${state.selectedDate} ${state.selectedTime}〜 (${selectedNames})`;
       const on = document.getElementById('over-notice'), bk = state.booking;
-      const isOver = useLastFor(state.selectedDate) && slotMin(timeStr) + selectedDuration() > closeMin(state.selectedDate);
+      const isOver = useLastFor(state.selectedDate) && startOptions(state.selectedDate, selectedDuration()).some(o => o.t === timeStr && o.over);
       on.textContent = (isOver && bk.noticeOn) ? bk.noticeText : ''; on.classList.toggle('hidden', !(isOver && bk.noticeOn && bk.noticeText));
       document.getElementById('booking-step4-container').classList.remove('hidden');
       document.getElementById('booking-step4-container').scrollIntoView({ behavior: 'smooth' });
@@ -2678,7 +2678,7 @@ function showTab(tabName) {
         if (m > limit) return false;
         if (fixedMin != null && m !== fixedMin && (m > baseLimit || (fixedMin <= baseLimit && m >= fixedMin))) return false;
         return true;
-      }).map(t => ({ t, over: slotMin(t) + dur > close }));
+      }).map(t => ({ t, over: slotMin(t) > baseLimit })); // 通常の最終受付内は注意書きなし。延長で開けた枠だけ over
     }
     // 中途半端な空きを作らない（お客様画面に出す開始時刻を絞る。オフなら何もしない）
     function fitFilter(date, dur, opts) {
